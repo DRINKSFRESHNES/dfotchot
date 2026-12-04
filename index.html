@@ -197,6 +197,8 @@ body.withai .wrap{padding-bottom:180px}
 .ntab th{background:#C2CEC8;font-weight:700}
 .ntab td.nm{text-align:center}
 .ntab td.r{text-align:right;white-space:nowrap}
+.ntab tr.ns td{background:#EEF2EF}
+.ntab td{white-space:normal}
 .ntab tr.ni td{background:#C2CEC8;font-weight:700}
 @media print{.tabbar,.aibar,.top,.nbtn,.obar{display:none!important}body,.wrap{background:#fff!important;padding:0!important}.nak{box-shadow:none}}
 .drw-bg{position:fixed;inset:0;z-index:4000;background:rgba(15,27,45,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fdi .2s}
@@ -318,7 +320,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261204-2250';
+const APP_VER = '20261204-2315';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -730,7 +732,7 @@ function sync() {
   else if (view === 'route' || view === 'route2') loadRoute(true);
   else if (view === 'kons') konsRun(true);
   else if (view === 'orders') { O = oDefault(); Osel.clear(); ordersLoad(true); }
-  else if (view === 'akt') aktRun(true);
+  else if (view === 'akt') aktReset();
   else if (view === 'ai') aiView(true);
   else if (view.startsWith('mgr')) mgr(mgrTab, true);
   else home();
@@ -1246,7 +1248,16 @@ function aktView(client) {
 }
 function drawAkt() {
   view = 'akt'; back(true); backTo = null;
-  app.replaceChildren(header('Акт сверки', A.name || 'Выберите клиента', () => aktRun(true)));
+  app.replaceChildren(header('Акт сверки', A.name || 'Выберите клиента', aktReset));
+  if (Ares && !A.edit) {
+    const c = $(`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="min-width:0"><b>${esc(A.name)}</b><div class="dt">${esc(Ares.from)} – ${esc(Ares.to)} · ${A.pay === 'naqd' ? 'Наличные' : 'Все типы'}</div></div>
+      <button class="go2" style="flex:none">Изменить</button></div>`);
+    c.querySelector('button').onclick = () => { A.edit = true; drawAkt(); };
+    app.appendChild(c);
+    drawAktResult();
+    tabbar();
+    return;
+  }
   const f = $('<div class="card"></div>');
   const sec = (t) => f.appendChild($(`<div class="klab">${t}</div>`));
   sec('Клиент');
@@ -1286,44 +1297,60 @@ function drawAkt() {
 }
 async function aktRun(force) {
   if (!A || !A.id) { drawAkt(); return; }
-  view = 'akt';
+  view = 'akt'; A.edit = false;
   loading('Формирую акт сверки в Smartup…');
   try { Ares = await api('akt?p=' + encodeURIComponent(JSON.stringify({ id: A.id, name: A.name, from: A.from, to: A.to, pay: A.pay })), force); }
   catch (e) { fail(e); return; }
   drawAkt();
   const r = document.getElementById('akres'); if (r) r.scrollIntoView({ behavior: 'smooth' });
 }
+function aktReset() {
+  A.id = ''; A.name = ''; A.edit = false; Ares = null;
+  drawAkt();
+  const i = app.querySelector('.kin'); if (i) { i.value = ''; i.focus(); }
+}
 function drawAktResult() {
   const a = Ares;
   const endTxt = a.end > 0 ? ['Клиент должен', '#B91C1C', '#FEE2E2'] : a.end < 0 ? ['Предоплата клиента', '#166534', '#DCFCE7'] : ['Расчёты закрыты', '#166534', '#DCFCE7'];
   const box = $(`<div id="akres"></div>`);
-  box.appendChild($(`<div class="card akh"><div class="akn">${esc(a.client)}</div><div class="ako">${esc(a.from)} – ${esc(a.to)} · ${a.pay === 'naqd' ? 'Наличные деньги' : 'Все типы оплаты'}</div>
-    <div class="ake" style="background:${endTxt[2]};color:${endTxt[1]}"><span>${endTxt[0]}</span><b>${fmt(Math.abs(a.end))} сум</b></div>
-    <div class="akg"><div><span>Остаток на начало</span><b>${fmt(a.start)}</b></div><div><span>Отгружено</span><b style="color:#C2410C">+ ${fmt(a.ship)}</b></div>
-    <div><span>Оплачено</span><b style="color:#15803D">− ${fmt(a.paid)}</b></div><div><span>Остаток на конец</span><b>${fmt(a.end)}</b></div></div></div>`));
-  const btn = $('<button class="act" style="border:0;display:block;width:100%;margin-bottom:12px;background:#229ED9">✈️ Отправить мне Excel (Smartup) в Telegram</button><div class="note akm" style="margin-top:-6px"></div>');
-  box.appendChild(btn);
-  if (!a.lines.length) box.appendChild($('<div class="msg">За период движений нет</div>'));
-  let month = '';
-  const MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-  let card = null;
-  a.lines.forEach((l) => {
-    const [dd, mm, yy] = l.date.split('.');
-    const mk = mm + '.' + yy;
-    if (mk !== month) { month = mk; box.appendChild($(`<h3 class="tt">${MN[+mm - 1] || ''} ${yy}</h3>`)); card = $('<div class="card" style="padding:4px 14px"></div>'); box.appendChild(card); }
-    const isShip = l.ship > 0, v = isShip ? l.ship : l.pay;
-    card.appendChild($(`<div class="akl2"><div class="akd">${dd}.${mm}</div><div class="akt"><div class="akdoc">${esc(l.doc || (isShip ? 'Отгрузка' : 'Оплата'))}</div>
-      <div class="dt">остаток ${fmt(l.bal)}</div></div><div class="aks" style="color:${isShip ? '#C2410C' : '#15803D'}">${isShip ? '+' : '−'} ${fmt(v)}</div></div>`));
-  });
-  if (a.balance_text) box.appendChild($(`<div class="note">${esc(a.balance_text)}</div>`));
-  box.appendChild($('<div class="note">«+» — отгрузка (долг клиента растёт), «−» — оплата (долг уменьшается). Цифры — из Smartup «Акт сверки».</div>'));
-  app.appendChild(box);
-  btn.onclick = async () => {
-    const m = box.querySelector('.akm'); btn.disabled = true; m.textContent = '⏳ Отправляю…';
-    try { await api('akt_send?p=' + encodeURIComponent(JSON.stringify({ id: A.id, name: A.name, from: A.from, to: A.to, pay: A.pay }))); m.textContent = '✅ Excel отправлен вам в чат с ботом — перешлите нужному человеку.'; }
-    catch (e) { m.textContent = '⚠️ ' + e.message; }
-    btn.disabled = false;
+  const q = encodeURIComponent(JSON.stringify({ id: A.id, name: A.name, from: A.from, to: A.to, pay: A.pay }));
+  const tools = $(`<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+    <button class="act sh" style="border:0;display:block;width:100%">📤 Поделиться (Telegram и др.)</button>
+    <button class="act tgs" style="border:0;display:block;width:100%;background:#229ED9">✈️ Отправить мне в Telegram</button>
+    <button class="act xl" style="border:0;display:block;width:100%;background:#E5E7EB;color:#111">📊 Excel из Smartup — в Telegram</button>
+    <div class="note akm" style="margin:0"></div></div>`);
+  const msg = tools.querySelector('.akm');
+  let shareFile = null;
+  const headers = inTg ? { 'X-Init-Data': tg.initData } : { 'X-Token': LS.get('df_token') };
+  fetch(BASE + '/api/akt_img?p=' + q, { headers }).then((r) => (r.ok ? r.blob() : null))
+    .then((b) => { if (b) shareFile = new File([b], `Акт сверки ${A.name}.png`, { type: 'image/png' }); }).catch(() => {});
+  const send = async (name, okText) => {
+    msg.textContent = '⏳ Отправляю…';
+    try { await api(name + '?p=' + q); msg.textContent = okText; } catch (e) { msg.textContent = '⚠️ ' + e.message; }
   };
+  tools.querySelector('.sh').onclick = async () => {
+    if (shareFile && navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+      try { await navigator.share({ files: [shareFile], title: 'Акт сверки' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    } else if (!shareFile) { msg.textContent = '⏳ Картинка ещё готовится, нажмите через пару секунд…'; return; }
+    send('akt_imgsend', '✅ «Поделиться» здесь недоступно — акт отправлен вам в чат с ботом, перешлите его нужному человеку.');
+  };
+  tools.querySelector('.tgs').onclick = () => send('akt_imgsend', '✅ Акт отправлен вам в чат с ботом @Drinks_Hisobot_bot — нажмите «Переслать».');
+  tools.querySelector('.xl').onclick = () => send('akt_send', '✅ Excel из Smartup отправлен вам в чат с ботом.');
+  box.appendChild(tools);
+  let rows = `<tr class="ns"><td colspan="4" style="text-align:left"><b>Остаток на начало периода</b></td><td class="r"><b>${fmt(a.start)}</b></td></tr>`;
+  a.lines.forEach((l) => {
+    rows += `<tr><td>${esc(l.date)}</td><td style="text-align:left">${esc(l.doc || (l.ship ? 'Отгрузка' : 'Оплата'))}</td>
+      <td class="r" style="color:#C2410C">${l.ship ? fmt(l.ship) : '-'}</td><td class="r" style="color:#15803D">${l.pay ? fmt(l.pay) : '-'}</td><td class="r">${fmt(l.bal)}</td></tr>`;
+  });
+  rows += `<tr class="ni"><td colspan="2">Итого за период</td><td class="r">${fmt(a.ship)}</td><td class="r">${fmt(a.paid)}</td><td class="r">${fmt(a.end)}</td></tr>`;
+  box.appendChild($(`<div class="nak">
+    <div class="nt">АКТ СВЕРКИ ВЗАИМОРАСЧЁТОВ</div>
+    <div class="nl"><b>Поставщик:</b> ${esc(a.company)}</div><div class="nl"><b>Клиент:</b> ${esc(a.client)}</div>
+    <div class="nl"><b>Период:</b> ${esc(a.from)} – ${esc(a.to)}</div><div class="nl"><b>Тип оплаты:</b> ${a.pay === 'naqd' ? 'Наличные деньги' : 'Все типы оплаты'}</div>
+    <div style="overflow-x:auto"><table class="ntab"><thead><tr><th>Дата</th><th>Документ</th><th>Отгружено</th><th>Оплачено</th><th>Остаток</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="ake" style="background:${endTxt[2]};color:${endTxt[1]};margin-top:14px"><span>${endTxt[0]}</span><b>${fmt(Math.abs(a.end))} сум</b></div>
+    ${a.lines.length ? '' : '<div class="note">За период движений нет</div>'}</div>`));
+  app.appendChild(box);
 }
 
 // ---------------------------------------------------------------- 🤖 AI помощник
