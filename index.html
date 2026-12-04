@@ -112,7 +112,7 @@ body.withtabs .wrap{padding-bottom:110px}
 .dchips button.on{background:#1a8cff;color:#fff}
 .dchips button.td::after{content:'';position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#1a8cff}
 .dchips button.on.td::after{background:#fff}
-#map{height:calc(100vh - 330px);min-height:360px;border-radius:18px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);z-index:1}
+#map{height:calc(100vh - 430px);min-height:320px;border-radius:18px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);z-index:1}
 .tpl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .tpl button{border:0;border-radius:16px;padding:6px 10px;background:var(--card);color:var(--fg);font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .tpl button i{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -122,6 +122,8 @@ body.withtabs .wrap{padding-bottom:110px}
 .rg b{color:var(--fg);font-weight:600}
 .tplabel{background:rgba(255,255,255,.88);border:0;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:800;font-size:11px;padding:1px 5px}
 .tplabel::before{display:none}
+.dlabel{background:rgba(30,30,30,.72);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:11px;padding:2px 6px;box-shadow:none}
+.dlabel::before{display:none}
 .leaflet-popup-content{margin:10px 12px;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
 .leaflet-popup-content b{font-size:14px}
 .pbtn{display:inline-block;margin-top:6px;background:#1a8cff;color:#fff!important;border-radius:10px;padding:5px 10px;font-weight:700;text-decoration:none}
@@ -643,8 +645,7 @@ function drawRouteMap(d, zs, colors) {
   if (!window.L) { box.replaceWith($('<div class="msg">Карта не загрузилась — проверьте интернет и нажмите «Синх.»</div>')); return; }
   if (rmap) { try { rmap.remove(); } catch (e) {} rmap = null; }
   rmap = L.map(box, { zoomControl: true, attributionControl: true }).setView([41.33, 69.3], 11);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap, © CARTO' }).addTo(rmap);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(rmap);
   const all = [];
   zs.filter((z) => !R.only || z.zone === R.only).forEach((z) => {
     const c = colors[z.zone];
@@ -666,6 +667,13 @@ function drawRouteMap(d, zs, colors) {
       m.bindPopup(pop);
       all.push([x.lat, x.lng]);
     });
+  });
+  const dg = {};
+  zs.filter((z) => !R.only || z.zone === R.only).forEach((z) => z.clients.forEach((x) => { if (x.lat && x.lng && x.dist) (dg[x.dist] = dg[x.dist] || []).push([x.lat, x.lng]); }));
+  Object.entries(dg).forEach(([n, ps]) => {
+    if (ps.length < 2 || n === 'Без района') return;
+    const cy = ps.reduce((a, p) => a + p[0], 0) / ps.length, cx = ps.reduce((a, p) => a + p[1], 0) / ps.length;
+    L.marker([cy, cx], { opacity: 0, interactive: false }).bindTooltip('📍 ' + n, { permanent: true, direction: 'top', offset: [0, -14], className: 'dlabel' }).addTo(rmap);
   });
   setTimeout(() => { rmap.invalidateSize(); if (all.length) rmap.fitBounds(all, { padding: [24, 24], maxZoom: 15 }); }, 60);
 }
