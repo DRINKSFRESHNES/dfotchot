@@ -122,6 +122,13 @@ body.withtabs .wrap{padding-bottom:110px}
 .rg b{color:var(--fg);font-weight:600}
 .tplabel{background:rgba(255,255,255,.88);border:0;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:800;font-size:11px;padding:1px 5px}
 .tplabel::before{display:none}
+.tplabel2{transform:translate(-50%,-50%);display:inline-block;white-space:nowrap;background:#fff;border:2px solid;border-radius:10px;font-weight:800;font-size:12px;padding:2px 7px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.num{width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.full{position:fixed!important;left:0;right:0;top:0;bottom:0;z-index:2000;background:#fff}
+.full #map{height:100%!important;border-radius:0;margin:0}
+.full .fs{top:calc(12px + env(safe-area-inset-top))!important}
+body.mapfull .tabbar{display:none}
+#map{touch-action:none}
 .dlabel{background:rgba(30,30,30,.72);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:11px;padding:2px 6px;box-shadow:none}
 .dlabel::before{display:none}
 .leaflet-popup-content{margin:10px 12px;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
@@ -150,7 +157,7 @@ h3.tt small{font-size:12px}
 <div class="wrap" id="app"></div>
 <script>
 const tg = window.Telegram && Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (v) => Math.round(v || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -610,7 +617,7 @@ function hull(pts) {
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 function drawRoute() {
-  view = 'route';
+  view = 'route'; document.body.classList.remove('mapfull');
   const it = state['route_' + R.iso], d = it.data;
   const colors = zoneColors(d.zones);
   app.replaceChildren(header('Маршрут', `${d.wd}, ${d.day} · обновлено ${it.updated.slice(-5)}`));
@@ -629,53 +636,85 @@ function drawRoute() {
   const plan = zs.reduce((a, z) => a + z.plan, 0), vis = zs.reduce((a, z) => a + z.visited, 0);
   if (!zs.length) { app.appendChild($('<div class="msg">На этот день маршрута нет</div>')); tabbar(); return; }
   if (R.mode === 'map') drawRouteMap(d, zs, colors); else drawRouteList(d, zs, colors);
-  app.appendChild($(`<div class="note">${d.today || d.past ? `Посещено ${vis} из ${plan} клиентов по плану. ` : 'План визитов на этот день. '}Точка с заливкой — визит был, пустая — ещё нет${d.past ? ', красная обводка — не посещён' : ''}.</div>`));
+  app.appendChild($(`<div class="note">${d.today || d.past ? `Посещено ${vis} из ${plan} клиентов по плану. ` : 'План визитов на этот день. '}Точка с заливкой — визит был, пустая — ещё нет, красная обводка — не посещён. Выберите ТП — цифрами покажется порядок визитов. ⛶ — карта на весь экран.</div>`));
   tabbar();
 }
+function cleanPts(pts) {
+  // TP hududidan juda uzoqdagi (xato lokatsiya) nuqtalarni chegaradan chiqarib tashlaydi
+  if (pts.length < 5) return pts;
+  const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+  const cy = med(pts.map((p) => p[0])), cx = med(pts.map((p) => p[1]));
+  const ds = pts.map((p) => Math.hypot(p[0] - cy, (p[1] - cx) * 0.75));
+  const lim = Math.max(med(ds) * 3, 0.012);
+  return pts.filter((p, i) => ds[i] <= lim);
+}
 function drawRouteMap(d, zs, colors) {
-  const legend = $('<div class="tpl"></div>');
-  zs.forEach((z) => {
-    const b = $(`<button class="${R.only && R.only !== z.zone ? 'off' : ''}"><i style="background:${colors[z.zone]}"></i>${esc(z.zone)} <span style="color:var(--muted);font-weight:500">${d.today || d.past ? z.visited + '/' : ''}${z.plan}</span></button>`);
-    b.onclick = () => { R.only = R.only === z.zone ? null : z.zone; drawRoute(); };
-    legend.appendChild(b);
+  if (R.only && !zs.some((z) => z.zone === R.only)) R.only = null;
+  const pick = $('<div class="chips"></div>');
+  [{ zone: null }].concat(zs).forEach((z) => {
+    const on = (R.only || null) === z.zone;
+    const b = $(`<button class="chip${on ? ' on' : ''}">${z.zone ? `<i class="dot" style="background:${colors[z.zone]};width:9px;height:9px;margin-right:6px"></i>${esc(z.zone)}` : 'Все ТП'}</button>`);
+    b.onclick = () => { R.only = z.zone; drawRoute(); };
+    pick.appendChild(b);
   });
-  const box = $('<div id="map"></div>');
-  app.appendChild(box);
-  app.appendChild(legend);
+  app.appendChild(pick);
+  const one = R.only ? zs.find((z) => z.zone === R.only) : null;
+  if (one) {
+    const k = pctCls(one.pct);
+    app.appendChild($(`<div class="card" style="padding:10px 14px"><div class="h" style="display:flex;justify-content:space-between;gap:8px"><b>${esc(one.zone)}</b>
+      <span class="${d.today || d.past ? k : ''}">${d.today || d.past ? `визит ${one.visited}/${one.plan} · ${one.pct}%` : one.plan + ' клиентов'}</span></div>
+      <div class="rg">${one.regions.map(([n, c]) => `<b>${esc(n)}</b> ${c}`).join(' · ')}${one.first ? ` · ${one.first}–${one.last}` : ''}</div></div>`));
+  }
+  const wrapM = $('<div style="position:relative"><div id="map"></div><button class="btn fs" style="position:absolute;right:10px;top:10px;z-index:500">⛶</button></div>');
+  app.appendChild(wrapM);
+  const box = wrapM.querySelector('#map');
+  wrapM.querySelector('.fs').onclick = () => {
+    wrapM.classList.toggle('full'); document.body.classList.toggle('mapfull');
+    setTimeout(() => { if (rmap) rmap.invalidateSize(); }, 80);
+  };
   if (!window.L) { box.replaceWith($('<div class="msg">Карта не загрузилась — проверьте интернет и нажмите «Синх.»</div>')); return; }
   if (rmap) { try { rmap.remove(); } catch (e) {} rmap = null; }
-  rmap = L.map(box, { zoomControl: true, attributionControl: true }).setView([41.33, 69.3], 11);
+  rmap = L.map(box, { preferCanvas: true, zoomControl: true, attributionControl: true, tap: false, inertia: true }).setView([41.33, 69.3], 11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(rmap);
+  const canvas = L.canvas({ padding: 0.3, tolerance: 6 });
   const all = [];
-  zs.filter((z) => !R.only || z.zone === R.only).forEach((z) => {
+  const popup = (x, z) => {
+    const pop = $(`<div><b>${esc(x.name)}</b><br>${esc(z.zone)} · ${esc(x.region || x.dist)}<br>${esc(RST[x.state] || '')}${x.time ? ' · ' + x.time : ''}${x.planned ? '' : ' · вне плана'}${x.amount ? '<br>Заказ: <b>' + fmt(x.amount) + '</b>' : ''}<br><a href="#" class="pbtn">Карточка клиента</a></div>`);
+    pop.querySelector('a').onclick = (e) => { e.preventDefault(); drawClient(x.pid, () => drawRoute()); };
+    return pop;
+  };
+  (one ? [one] : zs).forEach((z) => {
     const c = colors[z.zone];
     const pts = z.clients.filter((x) => x.lat && x.lng);
-    const planned = pts.filter((x) => x.planned).map((x) => [x.lat, x.lng]);
-    if (planned.length >= 3) {
-      L.polygon(hull(planned), { color: c, weight: 1.5, opacity: .7, fillColor: c, fillOpacity: .07, interactive: false }).addTo(rmap);
+    const area = cleanPts(pts.filter((x) => x.planned).map((x) => [x.lat, x.lng]));
+    if (area.length >= 3) L.polygon(hull(area), { renderer: canvas, color: c, weight: one ? 2.5 : 1.5, opacity: .8, fillColor: c, fillOpacity: one ? .1 : .08, interactive: false }).addTo(rmap);
+    if (!one && area.length) {
+      const cy = area.reduce((a, p) => a + p[0], 0) / area.length, cx = area.reduce((a, p) => a + p[1], 0) / area.length;
+      const lb = L.marker([cy, cx], { icon: L.divIcon({ className: '', html: `<div class="tplabel2" style="border-color:${c}">${esc(z.zone)}</div>`, iconSize: null }) }).addTo(rmap);
+      lb.on('click', () => { R.only = z.zone; drawRoute(); });
     }
-    if (planned.length) {
-      const cy = planned.reduce((a, p) => a + p[0], 0) / planned.length, cx = planned.reduce((a, p) => a + p[1], 0) / planned.length;
-      L.marker([cy, cx], { opacity: 0, interactive: false }).bindTooltip(z.zone, { permanent: true, direction: 'center', className: 'tplabel' }).addTo(rmap);
+    if (one && (d.today || d.past)) {                      // TP yurgan yo'li: vizit vaqti tartibida
+      const path = pts.filter((x) => x.time && VISITED.has(x.state)).sort((a, b) => a.time.localeCompare(b.time));
+      if (path.length > 1) L.polyline(path.map((x) => [x.lat, x.lng]), { renderer: canvas, color: c, weight: 3, opacity: .75, dashArray: '6 6' }).addTo(rmap);
+      path.forEach((x, i) => {
+        L.marker([x.lat, x.lng], { icon: L.divIcon({ className: '', html: `<div class="num" style="background:${c}">${i + 1}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: 500 })
+          .bindPopup(popup(x, z)).addTo(rmap);
+      });
     }
     pts.forEach((x) => {
       const done = VISITED.has(x.state), miss = x.state === 'miss';
-      const m = L.circleMarker([x.lat, x.lng], { radius: x.planned ? 7 : 5, color: miss ? '#e5484d' : c, weight: miss ? 3 : 2,
+      if (one && (d.today || d.past) && done && x.time) { all.push([x.lat, x.lng]); return; }   // raqamli belgi bilan chizilgan
+      const m = L.circleMarker([x.lat, x.lng], { renderer: canvas, radius: one ? 8 : (x.planned ? 6 : 4), color: miss ? '#e5484d' : c, weight: miss ? 3 : 2,
         fillColor: done ? c : '#fff', fillOpacity: done ? .95 : .9 }).addTo(rmap);
-      const pop = $(`<div><b>${esc(x.name)}</b><br>${esc(z.zone)} · ${esc(x.region || x.dist)}<br>${esc(RST[x.state] || '')}${x.time ? ' · ' + x.time : ''}${x.planned ? '' : ' · вне плана'}${x.amount ? '<br>Заказ: <b>' + fmt(x.amount) + '</b>' : ''}<br><a href="#" class="pbtn">Карточка клиента</a></div>`);
-      pop.querySelector('a').onclick = (e) => { e.preventDefault(); drawClient(x.pid, () => drawRoute()); };
-      m.bindPopup(pop);
+      m.bindPopup(() => popup(x, z));
       all.push([x.lat, x.lng]);
     });
   });
-  const dg = {};
-  zs.filter((z) => !R.only || z.zone === R.only).forEach((z) => z.clients.forEach((x) => { if (x.lat && x.lng && x.dist) (dg[x.dist] = dg[x.dist] || []).push([x.lat, x.lng]); }));
-  Object.entries(dg).forEach(([n, ps]) => {
-    if (ps.length < 2 || n === 'Без района') return;
-    const cy = ps.reduce((a, p) => a + p[0], 0) / ps.length, cx = ps.reduce((a, p) => a + p[1], 0) / ps.length;
-    L.marker([cy, cx], { opacity: 0, interactive: false }).bindTooltip('📍 ' + n, { permanent: true, direction: 'top', offset: [0, -14], className: 'dlabel' }).addTo(rmap);
-  });
-  setTimeout(() => { rmap.invalidateSize(); if (all.length) rmap.fitBounds(all, { padding: [24, 24], maxZoom: 15 }); }, 60);
+  setTimeout(() => {
+    rmap.invalidateSize();
+    const fit = cleanPts(all);
+    if (fit.length) rmap.fitBounds(fit, { padding: [28, 28], maxZoom: 16 });
+  }, 60);
 }
 function drawRouteList(d, zs, colors) {
   zs.forEach((z) => {
