@@ -122,6 +122,21 @@ body.withtabs .wrap{padding-bottom:110px}
 .rg b{color:var(--fg);font-weight:600}
 .tplabel{background:rgba(255,255,255,.88);border:0;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:800;font-size:11px;padding:1px 5px}
 .tplabel::before{display:none}
+.kcmd{display:flex;gap:8px;align-items:center}
+.kcmd input{flex:1}
+.mic{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:#1a8cff;color:#fff;font-size:24px;box-shadow:0 3px 10px rgba(26,140,255,.35)}
+.mic.rec{background:#e5484d;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.1)}}
+.go2{flex:none;height:44px;border:0;border-radius:12px;background:var(--card);font-weight:700;padding:0 12px;box-shadow:0 1px 3px rgba(0,0,0,.08);color:var(--fg)}
+.klab{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:12px 2px 6px}
+.kchips{display:flex;flex-wrap:wrap;gap:6px}
+.kchips button{border:0;border-radius:16px;padding:7px 12px;background:var(--bg);color:var(--fg);font-size:13.5px;font-weight:600}
+.kchips button.on{background:#1a8cff;color:#fff}
+.kchips button sup{font-size:10px;margin-left:3px}
+.kin{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:var(--card);color:var(--fg)}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ksay{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.xt th.srt{cursor:pointer}
 .tplabel2{transform:translate(-50%,-50%);display:inline-block;white-space:nowrap;background:#fff;border:2px solid;border-radius:10px;font-weight:800;font-size:12px;padding:2px 7px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .num{width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .full{position:fixed!important;left:0;right:0;top:0;bottom:0;z-index:2000;background:#fff}
@@ -249,11 +264,12 @@ async function home() {
   const tiles = $('<div class="tiles"></div>');
   [['nazorat', '👔', 'Контроль ТП', 'Продажи и визиты за сегодня, клиенты', '#efe7fb'],
    ['route', '🗺', 'Маршрут', 'Где работает каждый ТП — карта по районам', '#e3f6f1'],
+   ['kons', '🧮', 'Конструктор', 'Отчёт по продажам — голосом или фильтрами', '#fff6d6'],
    ['sales', '📈', 'Sales', 'План / факт продаж по ТП', '#e8f6dd'],
    ['debt', '💳', 'Дебиторка', 'Долги клиентов по ТП', '#fff0e3'],
-   ['scan', '🧊', 'Сканинг ХО', 'Сканирование холодильников', '#e4effd']].filter(([k]) => sections.includes(k === 'route' ? 'nazorat' : k)).forEach(([k, ic, t, s, bg]) => {
+   ['scan', '🧊', 'Сканинг ХО', 'Сканирование холодильников', '#e4effd']].filter(([k]) => sections.includes(k === 'route' || k === 'kons' ? 'nazorat' : k)).forEach(([k, ic, t, s, bg]) => {
     const el = $(`<div class="tile"><div class="ic" style="background:${bg}">${ic}</div><div><b>${t}</b><span>${s}</span></div><div class="go">›</div></div>`);
-    el.onclick = () => (k === 'nazorat' ? mgr('today') : k === 'route' ? routeView() : show(k));
+    el.onclick = () => (k === 'nazorat' ? mgr('today') : k === 'route' ? routeView() : k === 'kons' ? konsView() : show(k));
     tiles.appendChild(el);
   });
   app.appendChild(tiles);
@@ -453,6 +469,7 @@ function sync() {
   if (view === 'home') { sections = null; home(); }
   else if (['sales', 'debt', 'debttp', 'scan', 'scanzone'].includes(view)) show(view === 'debttp' ? 'debt' : view === 'scanzone' ? 'scan' : view, false, true);
   else if (view === 'route' || view === 'route2') loadRoute(true);
+  else if (view === 'kons') konsRun(true);
   else if (view.startsWith('mgr')) mgr(mgrTab, true);
   else home();
 }
@@ -580,6 +597,139 @@ async function drawClient(pid, from) {
   app.appendChild($(`<h3 class="tt">🧊 Холодильники: ${xo.length}</h3>`));
   if (xo.length) { const xc = $('<div class="card"></div>'); xo.forEach((x) => xc.appendChild($(`<div class="cl"><div class="nm">${esc(x.name)}</div><div class="dt">№ ${esc(x.serial)}</div></div>`))); app.appendChild(xc); }
   tabbar();
+}
+
+// ---------------------------------------------------------------- 🧮 Конструктор продаж
+const KL = {tp: 'ТП', mijoz: 'Клиент', brend: 'Бренд', tovar: 'Товар', tovar_guruhi: 'Группа товара', mijoz_guruhi: 'Группа клиента',
+            aksiya: 'Акция', tolov_turi: 'Тип оплаты', ekspeditor: 'Экспедитор', status: 'Статус'};
+const KTP = ['TP 81', 'TP 82', 'TP 83', 'TP 84', 'TP 85', 'TP 111', 'TP 112', 'TP 113', 'TP 114', 'TP 115', 'TP 131', 'TP 132', 'TP 133', 'TP 134', 'TP 135', 'TP 136',
+             'TP EDU 1', 'TP EDU 2', 'TP OPT', 'TP CHIRCHIQ OPT'];
+let K = null, Kres = null, Ksort = { c: -1, d: -1 };
+function kPeriod(code) {
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const d = (x) => isoOf(x), add = (x, n) => { const y = new Date(x); y.setDate(y.getDate() + n); return y; };
+  if (code === 'today') return [d(t), d(t)];
+  if (code === 'yday') return [d(add(t, -1)), d(add(t, -1))];
+  if (code === 'week') return [d(add(t, -((t.getDay() + 6) % 7))), d(t)];
+  if (code === 'month') return [d(new Date(t.getFullYear(), t.getMonth(), 1, 12)), d(t)];
+  if (code === 'pmonth') return [d(new Date(t.getFullYear(), t.getMonth() - 1, 1, 12)), d(new Date(t.getFullYear(), t.getMonth(), 0, 12))];
+  return null;
+}
+function konsView() {
+  if (!K) { const [a, b] = kPeriod('month'); K = { per: 'month', date_from: a, date_to: b, group_by: ['tp'], status: 'sotilgan', tp: [], mijoz: '', brend: '', tovar: '' }; }
+  drawKons();
+}
+function drawKons(msg) {
+  view = 'kons'; back(true); backTo = null;
+  app.replaceChildren(header('Конструктор', 'Отчёт по продажам из Smartup'));
+  // --- buyruq (ovoz / matn)
+  const cmd = $(`<div class="card"><div class="kcmd"><button class="mic">🎤</button><input class="search kq" placeholder="Скажите: «bu oy TP 81 brendlar bo‘yicha»"><button class="go2">▶</button></div>
+    <div class="ksay">${esc(msg || 'Нажмите 🎤 и скажите отчёт по-узбекски или по-русски. Например: «kecha agentlar bo‘yicha savdo», «bu oy TP 112 Family tovarlar», «dekabr SV 8 klientlar».')}</div></div>`);
+  const inp = cmd.querySelector('.kq'), say = cmd.querySelector('.ksay');
+  const askAi = async () => {
+    const q = inp.value.trim(); if (!q) return;
+    say.textContent = '⏳ Понимаю команду и собираю отчёт…';
+    try {
+      const r = await api('kons_ai?q=' + encodeURIComponent(q));
+      const p = r.params || {};
+      K = { per: 'custom', date_from: p.date_from, date_to: p.date_to, group_by: p.group_by || ['tp'], status: p.status || 'sotilgan',
+            tp: p.tp || [], mijoz: p.mijoz || '', brend: p.brend || '', tovar: p.tovar || '', title: p.title || q };
+      Kres = r; Ksort = { c: -1, d: -1 }; drawKons('«' + q + '»');
+    } catch (e) { if (!e.silent) say.innerHTML = '<span class="bad">⚠️ ' + esc(e.message) + '</span>'; }
+  };
+  cmd.querySelector('.go2').onclick = askAi;
+  inp.onkeydown = (e) => { if (e.key === 'Enter') askAi(); };
+  cmd.querySelector('.mic').onclick = (e) => voice(e.currentTarget, inp, say, askAi);
+  app.appendChild(cmd);
+  // --- qo'lda tanlash
+  const b = $('<div class="card"></div>');
+  const sec = (t) => b.appendChild($(`<div class="klab">${t}</div>`));
+  const chips = (items, isOn, click) => { const w = $('<div class="kchips"></div>'); items.forEach(([k, t]) => { const x = $(`<button class="${isOn(k) ? 'on' : ''}">${t}</button>`); x.onclick = () => { click(k); drawKonsKeep(); }; w.appendChild(x); }); b.appendChild(w); };
+  sec('Период');
+  chips([['today', 'Сегодня'], ['yday', 'Вчера'], ['week', 'Неделя'], ['month', 'Этот месяц'], ['pmonth', 'Прошлый месяц'], ['custom', 'Даты…']],
+    (k) => K.per === k, (k) => { K.per = k; const p = kPeriod(k); if (p) [K.date_from, K.date_to] = p; });
+  if (K.per === 'custom') {
+    const g = $(`<div class="kgrid" style="margin-top:8px"><input type="date" class="kin" value="${esc(K.date_from)}"><input type="date" class="kin" value="${esc(K.date_to)}"></div>`);
+    const [i1, i2] = g.querySelectorAll('input'); i1.onchange = () => { K.date_from = i1.value; }; i2.onchange = () => { K.date_to = i2.value; };
+    b.appendChild(g);
+  }
+  sec('Разрез (по порядку нажатия)');
+  chips(Object.entries(KL).map(([k, t]) => [k, K.group_by.includes(k) ? `${t}<sup>${K.group_by.indexOf(k) + 1}</sup>` : t]),
+    (k) => K.group_by.includes(k), (k) => { K.group_by = K.group_by.includes(k) ? K.group_by.filter((x) => x !== k) : K.group_by.concat(k); if (!K.group_by.length) K.group_by = ['tp']; });
+  sec('ТП');
+  chips([['*', 'Все']].concat(KTP.map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !K.tp.length : K.tp.includes(k)),
+    (k) => { if (k === '*') K.tp = []; else K.tp = K.tp.includes(k) ? K.tp.filter((x) => x !== k) : K.tp.concat(k); });
+  sec('Фильтр');
+  const f = $(`<div class="kgrid"><input class="kin" placeholder="Бренд (Family…)" value="${esc(K.brend)}"><input class="kin" placeholder="Товар (0,5…)" value="${esc(K.tovar)}"></div>`);
+  const fc = $(`<input class="kin" style="margin-top:8px" placeholder="Клиент (часть названия)" value="${esc(K.mijoz)}">`);
+  const [fb, ft] = f.querySelectorAll('input'); fb.oninput = () => { K.brend = fb.value; }; ft.oninput = () => { K.tovar = ft.value; }; fc.oninput = () => { K.mijoz = fc.value; };
+  b.appendChild(f); b.appendChild(fc);
+  sec('Статус заказов');
+  chips([['sotilgan', 'Проданные'], ['yangi', 'Новые'], ['hammasi', 'Все']], (k) => K.status === k, (k) => { K.status = k; });
+  const go = $('<button class="act" style="display:block;width:100%;border:0;margin-top:14px">Сформировать отчёт</button>');
+  go.onclick = () => konsRun(false);
+  b.appendChild(go);
+  app.appendChild(b);
+  if (Kres) drawKonsResult();
+  tabbar();
+}
+function drawKonsKeep() { const y = window.scrollY; drawKons(); window.scrollTo(0, y); }
+async function konsRun(force) {
+  if (!K) return konsView();
+  const p = { date_from: K.date_from, date_to: K.date_to, group_by: K.group_by, status: K.status, tp: K.tp, mijoz: K.mijoz, brend: K.brend, tovar: K.tovar };
+  loading('Собираю отчёт в Smartup…');
+  try { Kres = await api('kons?p=' + encodeURIComponent(JSON.stringify(p)), force); K.title = ''; Ksort = { c: -1, d: -1 }; }
+  catch (e) { fail(e); return; }
+  drawKons();
+  const r = document.getElementById('kres'); if (r) r.scrollIntoView({ behavior: 'smooth' });
+}
+function drawKonsResult() {
+  const d = Kres.data, g = d.group;
+  const fl = [d.filters.tp.length ? d.filters.tp.join(', ') : '', ...['brend', 'tovar', 'mijoz'].map((k) => (d.filters[k] || [])[0] || '')].filter(Boolean).join(' · ');
+  const st = { sotilgan: 'проданные', yangi: 'новые', hammasi: 'все статусы' }[d.status];
+  app.appendChild($(`<div class="card" id="kres"><div class="big"><div class="n" style="font-size:30px">${fmt(d.total_s)}</div><div class="s">сум</div></div>
+    <div class="kv"><div>Период</div><div>${d.from === d.to ? d.from : d.from + ' – ' + d.to}</div><div>Количество, шт</div><div>${fmt(d.total_q)}</div>
+    <div>Строк</div><div>${d.count}</div><div>Статус</div><div>${st}</div>${fl ? `<div>Фильтр</div><div>${esc(fl)}</div>` : ''}</div></div>`));
+  let rows = d.rows.slice();
+  if (Ksort.c >= 0) rows.sort((a, b) => { const x = Ksort.c < g.length ? a.k[Ksort.c] : Ksort.c === g.length ? a.s : a.q, y = Ksort.c < g.length ? b.k[Ksort.c] : Ksort.c === g.length ? b.s : b.q;
+    return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'ru')) * Ksort.d; });
+  const head = g.map((k, i) => `<th class="srt${i === 0 ? ' sk' : ''}" data-c="${i}">${KL[k]}</th>`).join('') + `<th class="srt" data-c="${g.length}">Сумма</th><th class="srt" data-c="${g.length + 1}">Шт</th><th>%</th>`;
+  let body = '';
+  rows.slice(0, 600).forEach((r) => {
+    body += '<tr>' + r.k.map((v, i) => `<td class="${i === 0 ? 'sk ' : ''}cn">${esc(v)}</td>`).join('') + `<td><b>${fmt(r.s)}</b></td><td>${fmt(r.q)}</td><td>${d.total_s ? (r.s / d.total_s * 100).toFixed(1).replace('.', ',') : '0'}%</td></tr>`;
+  });
+  body += `<tr class="tot"><td class="sk">Итого</td>${g.slice(1).map(() => '<td></td>').join('')}<td>${fmt(d.total_s)}</td><td>${fmt(d.total_q)}</td><td>100%</td></tr>`;
+  const box = tableBox(`<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`);
+  box.querySelectorAll('th.srt').forEach((th) => { th.onclick = () => { const c = +th.dataset.c; Ksort = { c, d: Ksort.c === c ? -Ksort.d : (c < g.length ? 1 : -1) }; const y = window.scrollY; drawKons(); window.scrollTo(0, y); }; });
+  app.appendChild(box);
+  if (rows.length > 600) app.appendChild($(`<div class="note">Показаны первые 600 строк из ${rows.length}. Уточните фильтр.</div>`));
+  app.appendChild($('<div class="note">Нажмите на заголовок столбца — сортировка. Сумма и количество — по дате доставки, как в конструкторе Smartup.</div>'));
+}
+let rec = null;
+function voice(btn, inp, say, done) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (rec) { try { rec.stop(); } catch (e) {} return; }
+  if (!SR) {
+    say.innerHTML = 'На этом телефоне голос в приложении недоступен. Нажмите в поле и используйте 🎤 на клавиатуре (можно по-русски), затем ▶.';
+    inp.focus(); return;
+  }
+  const langs = ['uz-UZ', 'ru-RU'];
+  const start = (li) => {
+    const r = new SR(); rec = r;
+    r.lang = langs[li]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    let text = '', failed = false;
+    r.onresult = (e) => { text = Array.from(e.results).map((x) => x[0].transcript).join(' '); inp.value = text; };
+    r.onerror = (e) => {
+      failed = true;
+      if ((e.error === 'language-not-supported' || e.error === 'service-not-allowed' || e.error === 'bad-grammar') && li + 1 < langs.length) { rec = null; btn.classList.remove('rec'); setTimeout(() => start(li + 1), 150); return; }
+      say.innerHTML = e.error === 'not-allowed' ? 'Разрешите доступ к микрофону в настройках телефона.' : e.error === 'no-speech' ? 'Голос не услышан, попробуйте ещё раз.' :
+        'Голос не распознан (' + esc(e.error) + '). Используйте 🎤 на клавиатуре или напишите текстом.';
+    };
+    r.onend = () => { if (rec === r) rec = null; btn.classList.remove('rec'); if (!failed && text.trim()) done(); };
+    btn.classList.add('rec'); say.textContent = r.lang === 'uz-UZ' ? '🎙 Говорите… (узбекский)' : '🎙 Говорите… (русский)';
+    try { r.start(); } catch (e) { btn.classList.remove('rec'); rec = null; say.textContent = 'Микрофон недоступен.'; }
+  };
+  start(0);
 }
 
 // ---------------------------------------------------------------- 🗺 Маршрут (карта: какой ТП в каком районе)
