@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>DF ОТЧОТЬ</title>
+<title>Smart DF</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="DF ОТЧОТЬ">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1f5c3a">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<meta name="apple-mobile-web-app-title" content="Smart DF">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F1B3D">
+<style>
+#splash{position:fixed;inset:0;z-index:9999;background:#0F1B3D;display:flex;align-items:center;justify-content:center;transition:opacity .35s}
+#splash.hide{opacity:0;pointer-events:none}
+#splash .sp-in{text-align:center;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+#splash .sp-logo{width:96px;height:96px;border-radius:28px;background:#2F5BEA;margin:0 auto 22px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:800;letter-spacing:-1px;box-shadow:0 10px 30px rgba(47,91,234,.45)}
+#splash .sp-t{font-size:32px;font-weight:800;letter-spacing:.2px}
+#splash .sp-t b{color:#92D050}
+#splash .sp-s{margin-top:8px;font-size:13px;letter-spacing:3px;color:#AFC0E8}
+#splash .sp-bar{width:120px;height:4px;border-radius:4px;background:rgba(255,255,255,.15);margin:28px auto 0;overflow:hidden;position:relative}
+#splash .sp-bar i{position:absolute;left:-40%;top:0;bottom:0;width:40%;background:#92D050;border-radius:4px;animation:spl 1.1s ease-in-out infinite}
+@keyframes spl{to{left:100%}}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'">
 <style>
 :root{
   --bg:#F3F5F9;--card:#fff;--fg:#111827;
@@ -189,6 +199,41 @@ body.withai .wrap{padding-bottom:180px}
 .ntab td.r{text-align:right;white-space:nowrap}
 .ntab tr.ni td{background:#C2CEC8;font-weight:700}
 @media print{.tabbar,.aibar,.top,.nbtn,.obar{display:none!important}body,.wrap{background:#fff!important;padding:0!important}.nak{box-shadow:none}}
+.drw-bg{position:fixed;inset:0;z-index:4000;background:rgba(15,27,45,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fdi .2s}
+.drw-bg.out{opacity:0;transition:opacity .2s}
+@keyframes fdi{from{opacity:0}}
+.drw{position:absolute;left:0;top:0;bottom:0;width:min(86vw,360px);background:#0F1B2D;color:#E5E7EB;display:flex;flex-direction:column;animation:sli .22s ease-out;padding-top:env(safe-area-inset-top)}
+@keyframes sli{from{transform:translateX(-100%)}}
+.drw-h{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.drw-logo{width:34px;height:34px;border-radius:10px;background:#2F5BEA;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff}
+.drw-x{border:0;background:none;color:#fff;font-size:20px;width:36px;height:36px}
+.drw-s{padding:12px 14px}
+.drw-s input{width:100%;background:#16263C;border:1px solid #2A3A52;border-radius:8px;padding:10px 12px;color:#fff;font-size:15px;font-family:inherit;outline:none}
+.drw-s input::placeholder{color:#8696AE}
+.drw-l{flex:1;overflow-y:auto;padding:4px 0}
+.drw-g{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;background:none;color:#E5E7EB;font-weight:700;font-size:15.5px;padding:14px 18px;font-family:inherit}
+.drw-g svg{width:18px;height:18px;stroke:#8696AE;fill:none;stroke-width:2;stroke-linecap:round;transition:transform .2s}
+.drw-i{width:100%;text-align:left;border:0;background:none;color:#C7D2E3;font-size:15px;padding:11px 18px 11px 34px;font-family:inherit;min-height:44px}
+.drw-i:active{background:#16263C}
+.drw-f{border-top:1px solid rgba(255,255,255,.08);padding:14px 18px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;font-size:13px}
+.drw-f span{color:#8696AE}
+.top .rf.mn{margin-left:6px}
+.akl{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.akr{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-size:14px;color:var(--fg);font-family:inherit}
+.akh .akn{font-size:18px;font-weight:800}
+.akh .ako{color:var(--muted);font-size:13px;margin-top:2px}
+.ake{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px 14px;margin:12px 0;font-weight:600}
+.ake b{font-size:20px}
+.akg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.akg div{background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.akg span{font-size:12px;color:var(--muted)}
+.akg b{font-size:16px}
+.akl2{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.akl2:last-child{border-bottom:0}
+.akd{flex:none;width:46px;font-weight:700;font-size:13px;color:#4B5563}
+.akt{flex:1;min-width:0}
+.akdoc{font-size:13.5px;line-height:1.35}
+.aks{flex:none;font-weight:800;font-size:15px;white-space:nowrap}
 .ksay.flt{position:fixed;left:20px;right:20px;bottom:calc(152px + env(safe-area-inset-bottom));z-index:999;background:#fff;border-radius:12px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.12);text-align:center}
 .seg{display:flex;background:var(--card);border-radius:22px;padding:4px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .seg button{flex:1;border:0;background:none;color:var(--fg);padding:9px;border-radius:18px;font-weight:600;font-size:15px}
@@ -268,7 +313,10 @@ h3.tt small{font-size:12px}
 </style>
 </head>
 <body>
+<div id="splash"><div class="sp-in"><div class="sp-logo">DF</div><div class="sp-t">Smart <b>Drinks</b></div><div class="sp-s">DRINKS FRESHNESS</div><div class="sp-bar"><i></i></div></div></div>
 <div class="wrap" id="app"></div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
@@ -309,8 +357,9 @@ async function api(name, force) {
   return j;
 }
 function showLogin(msg) {
+  hideSplash();
   back(false); sections = null;
-  app.replaceChildren($(`<div class="login"><div class="logo">DF</div><h1>DF ОТЧОТЬ</h1>
+  app.replaceChildren($(`<div class="login"><div class="logo">DF</div><h1>Smart DF</h1>
     <p>1. Откройте Telegram-бот <b>@Drinks_Hisobot_bot</b> и отправьте команду <b>/kod</b>.<br>2. Введите полученный 6-значный код:</p>
     <input class="search code" inputmode="numeric" maxlength="6" placeholder="••••••"><button class="act">Войти</button>
     <div class="note err">${esc(msg || '')}</div></div>`));
@@ -334,15 +383,19 @@ function back(on) {
 }
 if (inTg) tg.BackButton.onClick(goBack);
 function header(title, sub, refresh) {
-  const h = $(`<div class="top">${!inTg && view !== 'home' ? '<button class="bk">‹</button>' : ''}<div class="tt2"><h1>${esc(title)}</h1><div class="sub">${esc(sub || '')}</div></div><button class="rf" title="Обновить">${IC.sync}</button></div>`);
+  const h = $(`<div class="top">${!inTg && view !== 'home' ? '<button class="bk">‹</button>' : ''}<div class="tt2"><h1>${esc(title)}</h1><div class="sub">${esc(sub || '')}</div></div><button class="rf" title="Обновить">${IC.sync}</button>${sections ? `<button class="rf mn" aria-label="Разделы">${IC.burger}</button>` : ''}</div>`);
+  const mn = h.querySelector('.mn'); if (mn) mn.onclick = drawer;
   h.querySelector('.rf').onclick = (e) => { e.currentTarget.classList.add('spinning'); (refresh || sync)(); };
   const bk = h.querySelector('.bk'); if (bk) bk.onclick = goBack;
   return h;
 }
+function hideSplash() { const sp = document.getElementById('splash'); if (sp && !sp.classList.contains('hide')) { sp.classList.add('hide'); setTimeout(() => sp.remove(), 400); } }
+setTimeout(hideSplash, 9000);
 function loading(text) {
   app.replaceChildren($(`<div class="msg"><div class="spin"></div>${esc(text)}</div>`));
 }
 function fail(e) {
+  hideSplash();
   if (e.silent) return;
   const extra = e.code === 403 ? `<br><br>Ваш Telegram ID: <b>${esc(e.id)}</b><br>Отправьте его администратору бота.` : '';
   app.replaceChildren($(`<div class="msg">⚠️ ${esc(e.message)}${extra}<br><br><button class="btn">На главную</button></div>`));
@@ -360,6 +413,7 @@ const IC2 = {
   fridge: '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12"/><path d="M9 6.5v1.5"/><path d="M9 13v2"/></svg>',
   bars: '<svg viewBox="0 0 24 24"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>',
   orders: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>',
+  akt: '<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6"/><path d="M10 17h6"/></svg>',
   chev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
   send: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>'};
@@ -380,18 +434,19 @@ async function home(force) {
   const hero = $(`<div class="hero">
     <div class="hrow"><div style="display:flex;align-items:center;gap:10px;min-width:0"><div class="logo">DF</div>
       <div style="min-width:0"><div class="dt">${WD_RU[now.getDay()]}, ${now.getDate()} ${MONTHS_RU[now.getMonth()]}</div><div class="hi">${esc(hi)}</div></div></div>
-      <button class="hb" aria-label="Обновить">${IC.sync}</button></div>
-    ${isMgr ? `<div class="tapx hs"><div class="lbl">Продажи сегодня</div><div class="big2 v-sum">…</div></div>` : `<div><div class="lbl">Отчёты DRINKS FRESHNESS</div><div class="big2">DF ОТЧОТЬ</div></div>`}
+      <div style="display:flex;gap:8px"><button class="hb hm" aria-label="Разделы">${IC.burger}</button><button class="hb" aria-label="Обновить">${IC.sync}</button></div></div>
+    ${isMgr ? `<div class="tapx hs"><div class="lbl">Продажи сегодня</div><div class="big2 v-sum">…</div></div>` : `<div><div class="lbl">DRINKS FRESHNESS</div><div class="big2">Smart DF</div></div>`}
     <div class="mini3">
       ${isMgr ? `<div class="tapx hv"><span>Визиты</span><b class="v-vis">…</b></div><div class="tapx hv"><span>Заказы</span><b class="v-ord">…</b></div>` : ''}
       ${sections.includes('debt') ? `<div class="tapx hd"><span>Долг</span><b class="v-debt">…</b></div>` : ''}
     </div></div>`);
   if (!hero.querySelector('.mini3').children.length) hero.querySelector('.mini3').remove();
-  const hb = hero.querySelector('.hb');
+  hero.querySelector('.hm').onclick = drawer;
+  const hb = hero.querySelectorAll('.hb')[1];
   hb.onclick = () => { hb.classList.add('spinning'); delete state.today; delete state.debt; home(true); };
   hero.querySelectorAll('.hs,.hv').forEach((x) => { x.onclick = () => mgr('today'); });
   hero.querySelectorAll('.hd').forEach((x) => { x.onclick = () => show('debt', true); });
-  app.replaceChildren(hero);
+  app.replaceChildren(hero); hideSplash();
   if (isMgr) {
     const qa = $('<div class="qa"></div>');
     [['ctrl', 'Контроль', () => mgr('today')], ['map', 'Маршрут', routeView], ['kons', 'Конструктор', konsView], ['ai', 'AI', () => aiView()]].forEach(([ic, t, f], i) => {
@@ -412,6 +467,7 @@ async function home(force) {
     scanCard = rc('fridge', '#E6F0FF', '#1D4ED8', 'Сканинг ХО', sc ? `${fmt(d)} из ${fmt(t)} ХО` : 'Сканирование холодильников', sc ? `<span class="${scanCls(p)}">${Math.round(p * 100)}%</span>` : IC2.chev, () => show('scan', true));
     if (sc) scanCard.querySelector('.rt').appendChild($(`<div class="pbar"><i style="width:${Math.min(p * 100, 100)}%;background:${col(scanCls(p))}"></i></div>`));
   }
+  if (isMgr) rc('akt', '#F1F5F9', '#0F1B3D', 'Акт сверки', 'Взаиморасчёты с клиентом за период', IC2.chev, () => aktView());
   if (isMgr) rc('orders', '#EEF2FF', '#4338CA', 'Заказы', 'Все заказы: статус, дата доставки, ТП', IC2.chev, () => ordersView());
   if (sections.includes('sales')) rc('bars', '#E8F7EE', '#15803D', 'Sales', 'План / факт продаж по ТП', IC2.chev, () => show('sales'));
   const standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
@@ -631,12 +687,14 @@ const IC = {
   route: '<svg viewBox="0 0 24 24"><path d="M20.5 3.5L3.5 10.8l7.2 2.5 2.5 7.2z"/></svg>',
   ai: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
   orders: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>',
+  burger: '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>',
+  akt: '<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6"/><path d="M10 17h6"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   clients: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4"/><path d="M18 14.8c1.9.7 3.2 2.4 3.5 5.2"/></svg>'};
 function activeTab() {
-  if (view === 'route' || view === 'route2') return 'route';
   if (view === 'ai') return 'ai';
   if (view === 'orders' || view === 'nak') return 'orders';
+  if (view === 'akt' || view === 'route' || view === 'route2' || view === 'kons' || view === 'ai' || ['scan', 'scanzone', 'sales'].includes(view)) return 'burger';
   if (view === 'mgr' || view === 'mgr2' || view === 'mgr3') return mgrTab === 'clients' ? 'clients' : 'dash';
   return 'home';
 }
@@ -645,7 +703,7 @@ function tabbar() {
   const isMgr = sections && sections.includes('nazorat');
   document.body.classList.remove('withai'); if (view !== 'orders') document.querySelectorAll('.obar').forEach((x) => x.remove());
   if (!isMgr) { document.body.classList.remove('withtabs'); return; }
-  const items = [['home', 'Главная'], ['dash', 'Дашборд'], ['orders', 'Заказы'], ['route', 'Маршрут'], ['clients', 'Клиенты']];
+  const items = [['home', 'Главная'], ['dash', 'Дашборд'], ['orders', 'Заказы'], ['clients', 'Клиенты'], ['burger', 'Разделы']];
   if (['home', 'mgr', 'debt', 'scan', 'sales'].includes(view)) aibar();
   const bar = $(`<div class="tabbar">${items.map(([k, t]) => `<button data-t="${k}">${IC[k]}<span>${t}</span></button>`).join('')}</div>`);
   const on = activeTab();
@@ -659,6 +717,7 @@ function tabbar() {
       else if (t === 'route') routeView();
       else if (t === 'ai') aiView();
       else if (t === 'orders') ordersView();
+      else if (t === 'burger') drawer();
       else mgr('clients');
     };
   });
@@ -669,7 +728,8 @@ function sync() {
   else if (['sales', 'debt', 'debttp', 'scan', 'scanzone'].includes(view)) show(view === 'debttp' ? 'debt' : view === 'scanzone' ? 'scan' : view, false, true);
   else if (view === 'route' || view === 'route2') loadRoute(true);
   else if (view === 'kons') konsRun(true);
-  else if (view === 'orders') ordersLoad(true);
+  else if (view === 'orders') { O = oDefault(); Osel.clear(); ordersLoad(true); }
+  else if (view === 'akt') aktRun(true);
   else if (view === 'ai') aiView(true);
   else if (view.startsWith('mgr')) mgr(mgrTab, true);
   else home();
@@ -774,6 +834,9 @@ async function drawClient(pid, from) {
     ${c.address ? `<div>Адрес</div><div>${esc(c.address)}</div>` : ''}
     ${(c.groups || []).map((g) => `<div>${esc(g.k)}</div><div>${esc(g.v)}</div>`).join('')}
     <div>Статус</div><div>${esc(c.state || '—')}</div></div>${links ? `<div class="acts">${links}</div>` : ''}</div>`));
+  const ab = $(`<button class="act" style="border:0;display:block;width:100%;margin:0 0 12px;background:#0F1B3D">📑 Акт сверки</button>`);
+  ab.onclick = () => aktView({ id: String(pid), name: c.name || '' });
+  app.appendChild(ab);
   app.appendChild($(`<h3 class="tt">💳 Долг: <span class="${dover ? 'bad' : ''}">${fmt(dsum)}</span>${dover ? ` <small class="bad">(просрочено ${fmt(dover)})</small>` : ''}</h3>`));
   if (debts.length) {
     let b = '';
@@ -955,7 +1018,7 @@ async function ordersLoad(force) {
 function drawOrders() {
   view = 'orders'; back(true); backTo = null;
   const d = Ores.data;
-  app.replaceChildren(header('Заказы', `${d.by === 'deal_time' ? 'Дата заказа' : 'Доставка'}: ${d.from === d.to ? d.from : d.from + ' – ' + d.to}`, () => ordersLoad(true)));
+  app.replaceChildren(header('Заказы', `${d.by === 'deal_time' ? 'Дата заказа' : 'Доставка'}: ${d.from === d.to ? d.from : d.from + ' – ' + d.to}`, () => { O = oDefault(); Osel.clear(); ordersLoad(true); }));
   // --- filtr
   const f = $(`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" class="ft"><b>Фильтр</b><span style="color:var(--muted);font-size:13px">${O.open ? 'Скрыть ▲' : 'Показать ▼'}</span></div></div>`);
   f.querySelector('.ft').onclick = () => { O.open = !O.open; drawOrders(); };
@@ -1131,6 +1194,135 @@ async function nakView(id) {
     <div class="nl" style="margin-top:14px"><b>Менеджер Логистики: Холматов Мираббос&nbsp;&nbsp;Телефон: 90 014 10 14</b></div>
     ${n.exp ? line('Экспедитор', n.exp) : ''}</div>`));
   tabbar();
+}
+
+// ---------------------------------------------------------------- ☰ Разделы (как меню Smartup)
+let DRW_OPEN = { 'Главное': true, 'Продажа': true };
+function drawer() {
+  document.querySelectorAll('.drw-bg').forEach((x) => x.remove());
+  const S = sections || [], M = S.includes('nazorat');
+  const groups = [
+    ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && ['AI помощник', () => aiView()]]],
+    ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
+                 M && ['Маршрут', () => routeView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
+    ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Акт сверки', () => aktView()]]],
+    ['Справочники', [M && ['Клиенты', () => mgr('clients')]]],
+    ['Оборудование', [S.includes('scan') && ['Сканинг ХО', () => show('scan', true)]]],
+  ].map(([g, it]) => [g, it.filter(Boolean)]).filter(([, it]) => it.length);
+  const bg = $(`<div class="drw-bg"><div class="drw"><div class="drw-h"><div style="display:flex;align-items:center;gap:10px"><div class="drw-logo">DF</div><b>Smart DF</b></div>
+    <span style="display:flex;align-items:center;gap:12px"><span style="font-weight:600">Разделы</span><button class="drw-x" aria-label="Закрыть">✕</button></span></div>
+    <div class="drw-s"><input placeholder="Поисковый запрос" aria-label="Поиск раздела"></div><div class="drw-l"></div>
+    <div class="drw-f"><b>Smart DF</b><span>DRINKS FRESHNESS · Ташкент</span></div></div></div>`);
+  const list = bg.querySelector('.drw-l'), inp = bg.querySelector('input');
+  const close = () => { bg.classList.add('out'); setTimeout(() => bg.remove(), 200); };
+  const render = () => {
+    const q = inp.value.trim().toLowerCase();
+    list.replaceChildren();
+    groups.forEach(([g, items]) => {
+      const its = items.filter(([t]) => !q || t.toLowerCase().includes(q) || g.toLowerCase().includes(q));
+      if (!its.length) return;
+      const open = q || DRW_OPEN[g];
+      const gh = $(`<button class="drw-g">${g}<svg viewBox="0 0 24 24" style="transform:rotate(${open ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`);
+      gh.onclick = () => { DRW_OPEN[g] = !DRW_OPEN[g]; render(); };
+      list.appendChild(gh);
+      if (open) its.forEach(([t, f]) => { const b = $(`<button class="drw-i">${t}</button>`); b.onclick = () => { close(); f(); }; list.appendChild(b); });
+    });
+  };
+  inp.oninput = render;
+  bg.querySelector('.drw-x').onclick = close;
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  render();
+  document.body.appendChild(bg);
+}
+
+// ---------------------------------------------------------------- 📑 Акт сверки
+let A = null, Ares = null;
+function aktView(client) {
+  if (!A) { const t = new Date(); A = { id: '', name: '', per: 'year', from: `${t.getFullYear()}-01-01`, to: todayIso(), pay: 'naqd' }; }
+  if (client) { A.id = client.id; A.name = client.name; Ares = null; }
+  drawAkt();
+  if (client) aktRun(false);
+}
+function drawAkt() {
+  view = 'akt'; back(true); backTo = null;
+  app.replaceChildren(header('Акт сверки', A.name || 'Выберите клиента', () => aktRun(true)));
+  const f = $('<div class="card"></div>');
+  const sec = (t) => f.appendChild($(`<div class="klab">${t}</div>`));
+  sec('Клиент');
+  const cs = $(`<div><input class="kin" placeholder="Название клиента или ИНН" value="${esc(A.name)}"><div class="akl"></div></div>`);
+  const ci = cs.querySelector('input'), cl = cs.querySelector('.akl');
+  ci.oninput = () => {
+    clearTimeout(ci._t); const q = ci.value.trim();
+    if (q.length < 2) { cl.replaceChildren(); return; }
+    ci._t = setTimeout(async () => {
+      cl.replaceChildren($('<div class="note" style="margin:6px 0">Ищу…</div>'));
+      try {
+        const r = await api('akt_find?q=' + encodeURIComponent(q));
+        cl.replaceChildren();
+        if (!r.items.length) cl.appendChild($('<div class="note" style="margin:6px 0">Не найдено</div>'));
+        r.items.forEach((x) => { const b = $(`<button class="akr">${esc(x.label || x.name)}</button>`); b.onclick = () => { A.id = x.id; A.name = x.name; Ares = null; aktRun(false); }; cl.appendChild(b); });
+      } catch (e) { cl.replaceChildren($(`<div class="note bad">${esc(e.message)}</div>`)); }
+    }, 400);
+  };
+  f.appendChild(cs);
+  const chips = (items, isOn, click) => { const w = $('<div class="kchips"></div>'); items.forEach(([k, t]) => { const x = $(`<button class="${isOn(k) ? 'on' : ''}">${t}</button>`); x.onclick = () => { click(k); drawAkt(); }; w.appendChild(x); }); f.appendChild(w); };
+  sec('Период');
+  chips([['year', 'С начала года'], ['month', 'Этот месяц'], ['pmonth', 'Прошлый месяц'], ['custom', 'Даты…']], (k) => A.per === k,
+    (k) => { A.per = k; const t = new Date(); if (k === 'year') { A.from = `${t.getFullYear()}-01-01`; A.to = todayIso(); } else { const p = kPeriod(k); if (p) [A.from, A.to] = p; } });
+  if (A.per === 'custom') {
+    const g = $(`<div class="kgrid" style="margin-top:8px"><input type="date" class="kin" value="${esc(A.from)}"><input type="date" class="kin" value="${esc(A.to)}"></div>`);
+    const [i1, i2] = g.querySelectorAll('input'); i1.onchange = () => { A.from = i1.value; }; i2.onchange = () => { A.to = i2.value; };
+    f.appendChild(g);
+  }
+  sec('Тип оплаты');
+  chips([['naqd', 'Наличные деньги'], ['all', 'Все типы']], (k) => A.pay === k, (k) => { A.pay = k; });
+  const go = $('<button class="act" style="display:block;width:100%;border:0;margin-top:14px">Сформировать акт</button>');
+  go.onclick = () => aktRun(false);
+  f.appendChild(go);
+  app.appendChild(f);
+  if (Ares) drawAktResult();
+  tabbar();
+}
+async function aktRun(force) {
+  if (!A || !A.id) { drawAkt(); return; }
+  view = 'akt';
+  loading('Формирую акт сверки в Smartup…');
+  try { Ares = await api('akt?p=' + encodeURIComponent(JSON.stringify({ id: A.id, name: A.name, from: A.from, to: A.to, pay: A.pay })), force); }
+  catch (e) { fail(e); return; }
+  drawAkt();
+  const r = document.getElementById('akres'); if (r) r.scrollIntoView({ behavior: 'smooth' });
+}
+function drawAktResult() {
+  const a = Ares;
+  const endTxt = a.end > 0 ? ['Клиент должен', '#B91C1C', '#FEE2E2'] : a.end < 0 ? ['Предоплата клиента', '#166534', '#DCFCE7'] : ['Расчёты закрыты', '#166534', '#DCFCE7'];
+  const box = $(`<div id="akres"></div>`);
+  box.appendChild($(`<div class="card akh"><div class="akn">${esc(a.client)}</div><div class="ako">${esc(a.from)} – ${esc(a.to)} · ${a.pay === 'naqd' ? 'Наличные деньги' : 'Все типы оплаты'}</div>
+    <div class="ake" style="background:${endTxt[2]};color:${endTxt[1]}"><span>${endTxt[0]}</span><b>${fmt(Math.abs(a.end))} сум</b></div>
+    <div class="akg"><div><span>Остаток на начало</span><b>${fmt(a.start)}</b></div><div><span>Отгружено</span><b style="color:#C2410C">+ ${fmt(a.ship)}</b></div>
+    <div><span>Оплачено</span><b style="color:#15803D">− ${fmt(a.paid)}</b></div><div><span>Остаток на конец</span><b>${fmt(a.end)}</b></div></div></div>`));
+  const btn = $('<button class="act" style="border:0;display:block;width:100%;margin-bottom:12px;background:#229ED9">✈️ Отправить мне Excel (Smartup) в Telegram</button><div class="note akm" style="margin-top:-6px"></div>');
+  box.appendChild(btn);
+  if (!a.lines.length) box.appendChild($('<div class="msg">За период движений нет</div>'));
+  let month = '';
+  const MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  let card = null;
+  a.lines.forEach((l) => {
+    const [dd, mm, yy] = l.date.split('.');
+    const mk = mm + '.' + yy;
+    if (mk !== month) { month = mk; box.appendChild($(`<h3 class="tt">${MN[+mm - 1] || ''} ${yy}</h3>`)); card = $('<div class="card" style="padding:4px 14px"></div>'); box.appendChild(card); }
+    const isShip = l.ship > 0, v = isShip ? l.ship : l.pay;
+    card.appendChild($(`<div class="akl2"><div class="akd">${dd}.${mm}</div><div class="akt"><div class="akdoc">${esc(l.doc || (isShip ? 'Отгрузка' : 'Оплата'))}</div>
+      <div class="dt">остаток ${fmt(l.bal)}</div></div><div class="aks" style="color:${isShip ? '#C2410C' : '#15803D'}">${isShip ? '+' : '−'} ${fmt(v)}</div></div>`));
+  });
+  if (a.balance_text) box.appendChild($(`<div class="note">${esc(a.balance_text)}</div>`));
+  box.appendChild($('<div class="note">«+» — отгрузка (долг клиента растёт), «−» — оплата (долг уменьшается). Цифры — из Smartup «Акт сверки».</div>'));
+  app.appendChild(box);
+  btn.onclick = async () => {
+    const m = box.querySelector('.akm'); btn.disabled = true; m.textContent = '⏳ Отправляю…';
+    try { await api('akt_send?p=' + encodeURIComponent(JSON.stringify({ id: A.id, name: A.name, from: A.from, to: A.to, pay: A.pay }))); m.textContent = '✅ Excel отправлен вам в чат с ботом — перешлите нужному человеку.'; }
+    catch (e) { m.textContent = '⚠️ ' + e.message; }
+    btn.disabled = false;
+  };
 }
 
 // ---------------------------------------------------------------- 🤖 AI помощник
