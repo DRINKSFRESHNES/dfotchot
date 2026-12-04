@@ -146,6 +146,19 @@ body.withai .wrap{padding-bottom:180px}
 .aibar button{width:44px;height:44px;border-radius:13px;border:0;background:#2F5BEA;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:20px}
 .aibar button.rec{background:#e5484d;animation:pulse 1s ease-in-out infinite}
 .aibar button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.ost{display:inline-block;font-size:11.5px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap}
+.ocard{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(15,27,61,.06);cursor:pointer;display:flex;gap:10px;justify-content:space-between}
+.ocard .ol{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ocard .oc{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ocard .om{font-size:12.5px;color:#4B5563}
+.ocard .or{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.ocard .os{font-weight:800;font-size:15px}
+.fsel{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:#fff;color:var(--fg);-webkit-appearance:none;appearance:none}
+.stc{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.stc::-webkit-scrollbar{display:none}
+.stc button{flex:none;border:0;border-radius:14px;padding:7px 11px;background:#fff;font-size:13px;font-weight:600;color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.stc button b{margin-left:4px}
+.stc button.on{outline:2px solid #2F5BEA}
 .ksay.flt{position:fixed;left:20px;right:20px;bottom:calc(152px + env(safe-area-inset-bottom));z-index:999;background:#fff;border-radius:12px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.12);text-align:center}
 .seg{display:flex;background:var(--card);border-radius:22px;padding:4px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .seg button{flex:1;border:0;background:none;color:var(--fg);padding:9px;border-radius:18px;font-weight:600;font-size:15px}
@@ -316,6 +329,7 @@ const IC2 = {
   card: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>',
   fridge: '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12"/><path d="M9 6.5v1.5"/><path d="M9 13v2"/></svg>',
   bars: '<svg viewBox="0 0 24 24"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>',
+  orders: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>',
   chev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
   send: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>'};
@@ -368,6 +382,7 @@ async function home(force) {
     scanCard = rc('fridge', '#E6F0FF', '#1D4ED8', 'Сканинг ХО', sc ? `${fmt(d)} из ${fmt(t)} ХО` : 'Сканирование холодильников', sc ? `<span class="${scanCls(p)}">${Math.round(p * 100)}%</span>` : IC2.chev, () => show('scan', true));
     if (sc) scanCard.querySelector('.rt').appendChild($(`<div class="pbar"><i style="width:${Math.min(p * 100, 100)}%;background:${col(scanCls(p))}"></i></div>`));
   }
+  if (isMgr) rc('orders', '#EEF2FF', '#4338CA', 'Заказы', 'Все заказы: статус, дата доставки, ТП', IC2.chev, () => ordersView());
   if (sections.includes('sales')) rc('bars', '#E8F7EE', '#15803D', 'Sales', 'План / факт продаж по ТП', IC2.chev, () => show('sales'));
   const standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   if (!inTg && !standalone) app.appendChild($(`<div class="card hint">📲 <b>Установить как приложение:</b><br>iPhone — Safari → кнопка «Поделиться» → «На экран Домой».<br>Android — Chrome → ⋮ → «Установить приложение».</div>`));
@@ -375,22 +390,33 @@ async function home(force) {
   tabbar();
   // --- jonli raqamlar (fon rejimida)
   const set = (sel, v) => { const x = hero.querySelector(sel); if (x) x.textContent = v; };
+  const LSj = (k) => { try { return JSON.parse(LS.get(k) || 'null'); } catch (e) { return null; } };
+  const fillToday = (it) => {
+    const zs = it.data.zones, S = (k) => zs.reduce((a, z) => a + z[k], 0), pl = S('plan');
+    set('.v-sum', mln(S('amount')) + (S('amount') < 1e6 ? ' сум' : '')); set('.v-vis', (pl ? Math.round(S('visited') / pl * 100) : 0) + '%'); set('.v-ord', fmt(S('orders')));
+  };
+  const fillDebt = (it) => {
+    const items = it.data.items, tot = items.reduce((a, r) => a + r.naxd + r.perech, 0);
+    const late = items.flatMap((r) => r.clients || []).filter((c) => c.late > 0);
+    set('.v-debt', mln(tot));
+    debtCard.querySelector('.sub').textContent = late.length ? `Просрочено ${mln(late.reduce((a, c) => a + c.naxd + c.perech, 0))} · ${late.length} клиент.` : 'Просрочек нет';
+    debtCard.querySelector('.rv').textContent = mln(tot);
+  };
   if (isMgr) {
-    (state.today ? Promise.resolve(state.today) : api('today')).then((it) => {
-      state.today = it; if (view !== 'home') return;
-      const zs = it.data.zones, S = (k) => zs.reduce((a, z) => a + z[k], 0), pl = S('plan');
-      set('.v-sum', mln(S('amount')) + (S('amount') < 1e6 ? ' сум' : '')); set('.v-vis', (pl ? Math.round(S('visited') / pl * 100) : 0) + '%'); set('.v-ord', fmt(S('orders')));
-    }).catch(() => { set('.v-sum', '—'); set('.v-vis', '—'); set('.v-ord', '—'); });
+    if (state.today) fillToday(state.today);
+    else {
+      const c = LSj('c_today'); if (c) { try { fillToday(c); } catch (e) {} }
+      api('today').then((it) => { state.today = it; try { LS.set('c_today', JSON.stringify({ data: { zones: it.data.zones.map((z) => ({ plan: z.plan, visited: z.visited, orders: z.orders, amount: z.amount })) } })); } catch (e) {} if (view === 'home') fillToday(it); })
+        .catch(() => { if (!c) { set('.v-sum', '—'); set('.v-vis', '—'); set('.v-ord', '—'); } });
+    }
   }
   if (debtCard) {
-    (state.debt ? Promise.resolve(state.debt) : api('debt')).then((it) => {
-      state.debt = it; if (view !== 'home') return;
-      const items = it.data.items, tot = items.reduce((a, r) => a + r.naxd + r.perech, 0);
-      const late = items.flatMap((r) => r.clients || []).filter((c) => c.late > 0);
-      set('.v-debt', mln(tot));
-      debtCard.querySelector('.sub').textContent = late.length ? `Просрочено ${mln(late.reduce((a, c) => a + c.naxd + c.perech, 0))} · ${late.length} клиент.` : 'Просрочек нет';
-      debtCard.querySelector('.rv').textContent = mln(tot);
-    }).catch(() => set('.v-debt', '—'));
+    if (state.debt) fillDebt(state.debt);
+    else {
+      const c = LSj('c_debt'); if (c) { try { fillDebt(c); } catch (e) {} }
+      api('debt').then((it) => { state.debt = it; try { LS.set('c_debt', JSON.stringify({ data: { items: it.data.items.map((r) => ({ naxd: r.naxd, perech: r.perech, clients: (r.clients || []).filter((x) => x.late > 0).map((x) => ({ naxd: x.naxd, perech: x.perech, late: x.late })) })) } })); } catch (e) {}
+        if (view === 'home') fillDebt(it); }).catch(() => { if (!c) set('.v-debt', '—'); });
+    }
   }
 }
 function aibar() {
@@ -574,11 +600,13 @@ const IC = {
   dash: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l4-3.5"/><path d="M7.5 15.5h9"/></svg>',
   route: '<svg viewBox="0 0 24 24"><path d="M20.5 3.5L3.5 10.8l7.2 2.5 2.5 7.2z"/></svg>',
   ai: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+  orders: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   clients: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4"/><path d="M18 14.8c1.9.7 3.2 2.4 3.5 5.2"/></svg>'};
 function activeTab() {
   if (view === 'route' || view === 'route2') return 'route';
   if (view === 'ai') return 'ai';
+  if (view === 'orders') return 'orders';
   if (view === 'mgr' || view === 'mgr2' || view === 'mgr3') return mgrTab === 'clients' ? 'clients' : 'dash';
   return 'home';
 }
@@ -587,8 +615,8 @@ function tabbar() {
   const isMgr = sections && sections.includes('nazorat');
   document.body.classList.remove('withai');
   if (!isMgr) { document.body.classList.remove('withtabs'); return; }
-  const items = [['home', 'Главная'], ['dash', 'Дашборд'], ['route', 'Маршрут'], ['clients', 'Клиенты']];
-  if (['home', 'mgr', 'debt', 'scan', 'sales'].includes(view)) aibar();
+  const items = [['home', 'Главная'], ['dash', 'Дашборд'], ['orders', 'Заказы'], ['route', 'Маршрут'], ['clients', 'Клиенты']];
+  if (['home', 'mgr', 'debt', 'scan', 'sales', 'orders'].includes(view)) aibar();
   const bar = $(`<div class="tabbar">${items.map(([k, t]) => `<button data-t="${k}">${IC[k]}<span>${t}</span></button>`).join('')}</div>`);
   const on = activeTab();
   bar.querySelectorAll('button').forEach((b) => {
@@ -600,6 +628,7 @@ function tabbar() {
       else if (t === 'dash') mgr('today');
       else if (t === 'route') routeView();
       else if (t === 'ai') aiView();
+      else if (t === 'orders') ordersView();
       else mgr('clients');
     };
   });
@@ -610,6 +639,7 @@ function sync() {
   else if (['sales', 'debt', 'debttp', 'scan', 'scanzone'].includes(view)) show(view === 'debttp' ? 'debt' : view === 'scanzone' ? 'scan' : view, false, true);
   else if (view === 'route' || view === 'route2') loadRoute(true);
   else if (view === 'kons') konsRun(true);
+  else if (view === 'orders') ordersLoad(true);
   else if (view === 'ai') aiView(true);
   else if (view.startsWith('mgr')) mgr(mgrTab, true);
   else home();
@@ -871,6 +901,100 @@ function voice(btn, inp, say, done) {
     try { r.start(); } catch (e) { btn.classList.remove('rec'); rec = null; say.textContent = 'Микрофон недоступен.'; }
   };
   start(0);
+}
+
+// ---------------------------------------------------------------- 🧾 Заказы
+const OST = [['B#N', 'Новый', '#DBEAFE', '#1E40AF'], ['B#W', 'В ожидании', '#FEF3C7', '#92400E'], ['B#E', 'В обработке', '#EDE9FE', '#5B21B6'],
+             ['B#S', 'Отгружен', '#CCFBF1', '#115E59'], ['B#V', 'Доставлен', '#DCFCE7', '#166534'], ['A', 'Архив', '#E5E7EB', '#374151']];
+const ostOf = (code, name) => OST.find((x) => x[0] === code || x[1] === name) || [code, name || code, '#E5E7EB', '#374151'];
+let O = null, Ores = null, Oshow = 200;
+function oDefault() { const t = todayIso(); return { per: 'today', by: 'delivery', date_from: t, date_to: t, status: ['B#N', 'B#W', 'B#E', 'B#S', 'B#V'], tp: [], q: '', pay: '', exp: '', only: '', open: false }; }
+function oPeriod(code) {
+  const t = new Date(); t.setHours(12, 0, 0, 0); const add = (n) => { const y = new Date(t); y.setDate(y.getDate() + n); return isoOf(y); };
+  if (code === 'tom') return [add(1), add(1)];
+  return kPeriod(code);
+}
+function ordersView() { if (!O) O = oDefault(); if (Ores) drawOrders(); else ordersLoad(false); }
+async function ordersLoad(force) {
+  view = 'orders'; back(true); backTo = null;
+  const p = { date_from: O.date_from, date_to: O.date_to, by: O.by, status: O.status };
+  loading('Загружаю заказы из Smartup…');
+  try { Ores = await api('orders?p=' + encodeURIComponent(JSON.stringify(p)), force); Oshow = 200; } catch (e) { fail(e); return; }
+  drawOrders();
+}
+function drawOrders() {
+  view = 'orders'; back(true); backTo = null;
+  const d = Ores.data;
+  app.replaceChildren(header('Заказы', `${d.by === 'deal_time' ? 'Дата заказа' : 'Доставка'}: ${d.from === d.to ? d.from : d.from + ' – ' + d.to}`, () => ordersLoad(true)));
+  // --- filtr
+  const f = $(`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" class="ft"><b>Фильтр</b><span style="color:var(--muted);font-size:13px">${O.open ? 'Скрыть ▲' : 'Показать ▼'}</span></div></div>`);
+  f.querySelector('.ft').onclick = () => { O.open = !O.open; drawOrders(); };
+  if (O.open) {
+    const sec = (t) => f.appendChild($(`<div class="klab">${t}</div>`));
+    const chips = (items, isOn, click) => { const w = $('<div class="kchips"></div>'); items.forEach(([k, t]) => { const x = $(`<button class="${isOn(k) ? 'on' : ''}">${t}</button>`); x.onclick = () => { click(k); const y = window.scrollY; drawOrders(); window.scrollTo(0, y); }; w.appendChild(x); }); f.appendChild(w); };
+    sec('Дата');
+    chips([['delivery', 'Доставки'], ['deal', 'Заказа']], (k) => O.by === k, (k) => { O.by = k; });
+    chips([['today', 'Сегодня'], ['tom', 'Завтра'], ['yday', 'Вчера'], ['week', 'Неделя'], ['month', 'Месяц'], ['custom', 'Даты…']],
+      (k) => O.per === k, (k) => { O.per = k; const p = oPeriod(k); if (p) [O.date_from, O.date_to] = p; });
+    if (O.per === 'custom') {
+      const g = $(`<div class="kgrid" style="margin-top:8px"><input type="date" class="kin" value="${esc(O.date_from)}"><input type="date" class="kin" value="${esc(O.date_to)}"></div>`);
+      const [i1, i2] = g.querySelectorAll('input'); i1.onchange = () => { O.date_from = i1.value; }; i2.onchange = () => { O.date_to = i2.value; };
+      f.appendChild(g);
+    }
+    sec('Статус');
+    chips(OST.map(([k, t]) => [k, t]), (k) => O.status.includes(k), (k) => { O.status = O.status.includes(k) ? O.status.filter((x) => x !== k) : O.status.concat(k); if (!O.status.length) O.status = [k]; });
+    sec('Рабочая зона');
+    chips([['*', 'Все']].concat(KTP.map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !O.tp.length : O.tp.includes(k)),
+      (k) => { if (k === '*') O.tp = []; else O.tp = O.tp.includes(k) ? O.tp.filter((x) => x !== k) : O.tp.concat(k); });
+    if (d.opts.pay.length || d.opts.exp.length) {
+      sec('Тип оплаты · Экспедитор');
+      const g = $(`<div class="kgrid"><select class="fsel"><option value="">Все типы оплаты</option>${d.opts.pay.map((x) => `<option${x === O.pay ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <select class="fsel"><option value="">Все экспедиторы</option>${d.opts.exp.map((x) => `<option${x === O.exp ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`);
+      const [s1, s2] = g.querySelectorAll('select'); s1.onchange = () => { O.pay = s1.value; drawOrders(); }; s2.onchange = () => { O.exp = s2.value; drawOrders(); };
+      f.appendChild(g);
+    }
+    sec('Поиск');
+    const qi = $(`<input class="kin" placeholder="Клиент или № заказа" value="${esc(O.q)}">`);
+    qi.oninput = () => { O.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const y = window.scrollY; drawOrdersList(); window.scrollTo(0, y); }, 300); };
+    f.appendChild(qi);
+    const go = $('<button class="act" style="display:block;width:100%;border:0;margin-top:14px">Применить</button>');
+    go.onclick = () => { O.open = false; ordersLoad(false); };
+    f.appendChild(go);
+  }
+  app.appendChild(f);
+  app.appendChild($('<div id="olist"></div>'));
+  drawOrdersList();
+  tabbar();
+}
+function drawOrdersList() {
+  const box = document.getElementById('olist'); if (!box) return;
+  const d = Ores.data, q = O.q.trim().toLowerCase();
+  let rows = d.rows.filter((r) => (!O.tp.length || O.tp.includes(r.tp)) && (!O.pay || r.pay === O.pay) && (!O.exp || r.exp === O.exp) &&
+    (!q || r.client.toLowerCase().includes(q) || r.id === q || r.num.toLowerCase() === q));
+  const base = rows;
+  if (O.only) rows = rows.filter((r) => ostOf(r.st, r.stn)[0] === O.only);
+  const sum = rows.reduce((a, r) => a + r.sum, 0);
+  box.replaceChildren();
+  box.appendChild($(`<div class="card"><div class="big"><div class="n" style="font-size:28px">${fmt(sum)}</div><div class="s">сум · ${rows.length} заказов</div></div></div>`));
+  const sc = $('<div class="stc"></div>');
+  const cnt = {}; base.forEach((r) => { const k = ostOf(r.st, r.stn)[0]; cnt[k] = (cnt[k] || 0) + 1; });
+  [['', 'Все', base.length]].concat(OST.filter(([k]) => cnt[k]).map(([k, t]) => [k, t, cnt[k]])).forEach(([k, t, n]) => {
+    const st = k ? ostOf(k) : null;
+    const b = $(`<button class="${O.only === k ? 'on' : ''}" style="${st ? `background:${st[2]};color:${st[3]}` : ''}">${t}<b>${n}</b></button>`);
+    b.onclick = () => { O.only = k; drawOrdersList(); };
+    sc.appendChild(b);
+  });
+  box.appendChild(sc);
+  if (!rows.length) box.appendChild($('<div class="msg">Заказов нет</div>'));
+  rows.slice(0, Oshow).forEach((r) => {
+    const st = ostOf(r.st, r.stn);
+    const el = $(`<div class="ocard"><div class="ol"><div class="oc">${esc(r.client)}</div><div class="om">${esc(r.tp)} · ${esc(r.time)}${r.num ? ' · №' + esc(r.num) : ''}</div>
+      <div class="om">Доставка ${esc(r.deliv)}${r.pay ? ' · ' + esc(r.pay) : ''}${r.exp ? ' · ' + esc(r.exp) : ''}</div></div>
+      <div class="or"><span class="os">${fmt(r.sum)}</span><span class="ost" style="background:${st[2]};color:${st[3]}">${esc(st[1])}</span></div></div>`);
+    if (/^\d+$/.test(r.pid)) el.onclick = () => drawClient(r.pid, () => drawOrders());
+    box.appendChild(el);
+  });
+  if (rows.length > Oshow) { const m = $(`<button class="act" style="display:block;width:100%;border:0">Показать ещё (${rows.length - Oshow})</button>`); m.onclick = () => { Oshow += 300; drawOrdersList(); }; box.appendChild(m); }
 }
 
 // ---------------------------------------------------------------- 🤖 AI помощник
