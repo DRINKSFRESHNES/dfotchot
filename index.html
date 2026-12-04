@@ -177,6 +177,18 @@ body.withai .wrap{padding-bottom:180px}
 .sh-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:17px}
 .sh-a{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .sh-a .act{border:0;display:block;width:100%;padding:13px}
+.nak{background:#fff;padding:16px 14px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.08);color:#000;font-family:Calibri,Carlito,Arial,sans-serif;font-size:13.5px}
+.nak .nt{border:2px solid #5B7F6A;text-align:center;font-weight:800;font-size:18px;padding:6px;margin-bottom:12px}
+.nak .nl{margin:3px 0;line-height:1.35}
+.nak .nn{font-weight:800;font-size:17px;text-decoration:underline;margin-top:6px}
+.nak .nn span{font-weight:400;font-size:13.5px;text-decoration:none}
+.ntab{width:100%;border-collapse:collapse;margin-top:12px}
+.ntab th,.ntab td{border:1px solid #333;padding:5px 6px;text-align:center;font-size:12.5px}
+.ntab th{background:#C2CEC8;font-weight:700}
+.ntab td.nm{text-align:center}
+.ntab td.r{text-align:right;white-space:nowrap}
+.ntab tr.ni td{background:#C2CEC8;font-weight:700}
+@media print{.tabbar,.aibar,.top,.nbtn,.obar{display:none!important}body,.wrap{background:#fff!important;padding:0!important}.nak{box-shadow:none}}
 .ksay.flt{position:fixed;left:20px;right:20px;bottom:calc(152px + env(safe-area-inset-bottom));z-index:999;background:#fff;border-radius:12px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.12);text-align:center}
 .seg{display:flex;background:var(--card);border-radius:22px;padding:4px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .seg button{flex:1;border:0;background:none;color:var(--fg);padding:9px;border-radius:18px;font-weight:600;font-size:15px}
@@ -624,7 +636,7 @@ const IC = {
 function activeTab() {
   if (view === 'route' || view === 'route2') return 'route';
   if (view === 'ai') return 'ai';
-  if (view === 'orders') return 'orders';
+  if (view === 'orders' || view === 'nak') return 'orders';
   if (view === 'mgr' || view === 'mgr2' || view === 'mgr3') return mgrTab === 'clients' ? 'clients' : 'dash';
   return 'home';
 }
@@ -1060,13 +1072,39 @@ function orderSheet(r) {
     <div class="kv"><div>ТП</div><div>${esc(r.tp)}</div><div>Дата заказа</div><div>${esc(r.time)}</div><div>Дата доставки</div><div>${esc(r.deliv)}</div>
     <div>Регион</div><div>${esc(r.reg || '—')}</div><div>Тип оплаты</div><div>${esc(r.pay || '—')}</div><div>Экспедитор</div><div>${esc(r.exp || '—')}</div>
     ${r.cons ? `<div>Дата консигнации</div><div>${esc(r.cons)}</div>` : ''}<div>Сумма</div><div>${fmt(r.sum)}</div><div>№ заказа</div><div>${esc(r.num || r.id)}</div></div>
-    <div class="sh-a">${isNew(r) ? '<button class="act" data-t="wait">→ В ожидании</button><button class="act" data-t="proc" style="background:#7C3AED">→ В обработке</button>' : ''}
+    <div class="sh-a"><button class="act nk" style="background:#0E9F8E">📄 Накладная</button>${isNew(r) ? '<button class="act" data-t="wait">→ В ожидании</button><button class="act" data-t="proc" style="background:#7C3AED">→ В обработке</button>' : ''}
     ${/^\d+$/.test(r.pid) ? '<button class="act cl" style="background:#0F1B3D">Карточка клиента</button>' : ''}<button class="act cz" style="background:#E5E7EB;color:#111">Закрыть</button></div></div></div>`);
   bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
   bg.querySelector('.cz').onclick = () => bg.remove();
+  bg.querySelector('.nk').onclick = () => { bg.remove(); nakView(r.id); };
   const cl = bg.querySelector('.cl'); if (cl) cl.onclick = () => { bg.remove(); drawClient(r.pid, () => drawOrders()); };
   bg.querySelectorAll('button[data-t]').forEach((x) => { x.onclick = () => { bg.remove(); ordChange([r.id], x.dataset.t); }; });
   document.body.appendChild(bg);
+}
+
+async function nakView(id) {
+  view = 'nak'; back(true); backTo = () => drawOrders();
+  loading('Готовлю накладную…');
+  let n;
+  try { n = await api('nak?id=' + encodeURIComponent(id)); } catch (e) { fail(e); return; }
+  const qty = (x) => (x.box > 0 && Math.abs(x.bl - Math.round(x.bl)) < 0.01 ? `${Math.round(x.bl)} бл.` : x.box > 0 ? `${String(x.bl).replace('.', ',')} бл.` : `${fmt(x.qty)} ${esc(x.unit)}`);
+  const m2 = (v) => (v ? Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-');
+  const line = (k, v) => `<div class="nl"><b>${k}:</b> ${esc(v || '')}</div>`;
+  const rows = n.items.map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(x.name)}</td><td>${qty(x)}</td><td class="r">${x.sum ? m2(x.price) : '-'}</td><td class="r">${m2(x.sum)}</td></tr>`).join('');
+  app.replaceChildren(header('Накладная', `${n.client} · № ${n.num || n.id}`, () => nakView(id)));
+  const tools = $(`<div class="tools nbtn"><button class="act" style="border:0">🖨 Печать / PDF</button></div>`);
+  tools.querySelector('button').onclick = () => window.print();
+  app.appendChild(tools);
+  app.appendChild($(`<div class="nak">
+    <div class="nt">${esc(n.company)}</div>
+    ${line('Дата отгрузки', n.date)}${line('Клиент', n.client)}${line('ИНН клиента', n.tin)}${line('Тел. номер', n.phone)}${line('Регион клиента', n.region)}
+    ${line('Адрес', n.address)}${line('Рабочие зона', n.zone)}${line('Торговый представитель', n.agent)}${line('Тел. номер торговый представитель', '')}
+    ${line('Тип оплаты', n.pay)}<div class="nl nn">Примечание: <span>${esc(n.note || '')}</span></div>${n.cons ? line('Дата консигнации', n.cons + '   _ _ _ _ _ _ _') : ''}
+    <table class="ntab"><thead><tr><th>№</th><th>ТМЦ</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>${rows}
+    <tr class="ni"><td colspan="2">Итог</td><td>${String(n.blocks).replace('.', ',')} бл</td><td>Общая сумма</td><td class="r">${m2(n.total)}</td></tr></tbody></table>
+    <div class="nl" style="margin-top:14px"><b>Менеджер Логистики: Холматов Мираббос&nbsp;&nbsp;Телефон: 90 014 10 14</b></div>
+    ${n.exp ? line('Экспедитор', n.exp) : ''}</div>`));
+  tabbar();
 }
 
 // ---------------------------------------------------------------- 🤖 AI помощник
