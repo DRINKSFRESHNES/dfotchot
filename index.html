@@ -157,6 +157,19 @@ body.mapfull .tabbar{display:none}
 h3.tt small{font-size:12px}
 .top .bk{flex:none;border:0;background:var(--card);border-radius:12px;width:38px;height:38px;font-size:26px;line-height:1;margin-right:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);color:var(--fg)}
 .top .tt2{flex:1;min-width:0}
+.top .rf{flex:none;width:44px;height:44px;border:0;border-radius:14px;background:var(--card);color:#1a8cff;box-shadow:0 1px 3px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;margin-left:8px}
+.top .rf svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top .rf.spinning svg{animation:r 1s linear infinite}
+.kgrid input{min-width:0;width:100%;-webkit-appearance:none;appearance:none}
+.chat{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.bub{max-width:88%;padding:10px 13px;border-radius:18px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+.bub.me{align-self:flex-end;background:#1a8cff;color:#fff;border-bottom-right-radius:6px}
+.bub.ai{align-self:flex-start;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.06);border-bottom-left-radius:6px}
+.bub.ai.err{color:var(--bad)}
+.bub .st{color:var(--muted);font-size:12.5px;margin-top:4px}
+.aibox{position:sticky;bottom:96px;background:var(--bg);padding:6px 0 4px;z-index:5}
+.aisug{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.aisug button{border:0;border-radius:14px;padding:8px 11px;background:var(--card);color:var(--fg);font-size:13px;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .login{text-align:center;padding:40px 10px}
 .login .logo{width:84px;height:84px;margin:0 auto 14px;border-radius:22px;background:linear-gradient(135deg,#2f8a4f,#1f5c3a);color:#fff;font-weight:900;font-size:34px;display:flex;align-items:center;justify-content:center}
 .login h1{margin:0 0 10px}
@@ -235,8 +248,8 @@ function back(on) {
 }
 if (inTg) tg.BackButton.onClick(goBack);
 function header(title, sub, refresh) {
-  const h = $(`<div class="top">${!inTg && view !== 'home' ? '<button class="bk">‹</button>' : ''}<div class="tt2"><h1>${esc(title)}</h1><div class="sub">${esc(sub || '')}</div></div>${refresh ? '<button class="btn rf">↻ Обновить</button>' : ''}</div>`);
-  if (refresh) h.querySelector('.rf').onclick = refresh;
+  const h = $(`<div class="top">${!inTg && view !== 'home' ? '<button class="bk">‹</button>' : ''}<div class="tt2"><h1>${esc(title)}</h1><div class="sub">${esc(sub || '')}</div></div><button class="rf" title="Обновить">${IC.sync}</button></div>`);
+  h.querySelector('.rf').onclick = (e) => { e.currentTarget.classList.add('spinning'); (refresh || sync)(); };
   const bk = h.querySelector('.bk'); if (bk) bk.onclick = goBack;
   return h;
 }
@@ -265,11 +278,12 @@ async function home() {
   [['nazorat', '👔', 'Контроль ТП', 'Продажи и визиты за сегодня, клиенты', '#efe7fb'],
    ['route', '🗺', 'Маршрут', 'Где работает каждый ТП — карта по районам', '#e3f6f1'],
    ['kons', '🧮', 'Конструктор', 'Отчёт по продажам — голосом или фильтрами', '#fff6d6'],
+   ['ai', '🤖', 'AI помощник', 'Любой вопрос — ответ из данных Smartup', '#ffe9ef'],
    ['sales', '📈', 'Sales', 'План / факт продаж по ТП', '#e8f6dd'],
    ['debt', '💳', 'Дебиторка', 'Долги клиентов по ТП', '#fff0e3'],
-   ['scan', '🧊', 'Сканинг ХО', 'Сканирование холодильников', '#e4effd']].filter(([k]) => sections.includes(k === 'route' || k === 'kons' ? 'nazorat' : k)).forEach(([k, ic, t, s, bg]) => {
+   ['scan', '🧊', 'Сканинг ХО', 'Сканирование холодильников', '#e4effd']].filter(([k]) => sections.includes(['route', 'kons', 'ai'].includes(k) ? 'nazorat' : k)).forEach(([k, ic, t, s, bg]) => {
     const el = $(`<div class="tile"><div class="ic" style="background:${bg}">${ic}</div><div><b>${t}</b><span>${s}</span></div><div class="go">›</div></div>`);
-    el.onclick = () => (k === 'nazorat' ? mgr('today') : k === 'route' ? routeView() : k === 'kons' ? konsView() : show(k));
+    el.onclick = () => (k === 'nazorat' ? mgr('today') : k === 'route' ? routeView() : k === 'kons' ? konsView() : k === 'ai' ? aiView() : show(k));
     tiles.appendChild(el);
   });
   app.appendChild(tiles);
@@ -440,16 +454,19 @@ const IC = {
   sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>',
   dash: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l4-3.5"/><path d="M7.5 15.5h9"/></svg>',
   route: '<svg viewBox="0 0 24 24"><path d="M20.5 3.5L3.5 10.8l7.2 2.5 2.5 7.2z"/></svg>',
+  ai: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
   clients: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4"/><path d="M18 14.8c1.9.7 3.2 2.4 3.5 5.2"/></svg>'};
 function activeTab() {
   if (view === 'route' || view === 'route2') return 'route';
+  if (view === 'ai') return 'ai';
   if (view === 'mgr' || view === 'mgr2' || view === 'mgr3') return mgrTab === 'clients' ? 'clients' : 'dash';
   return 'menu';
 }
 function tabbar() {
   document.body.classList.add('withtabs');
   const isMgr = sections && sections.includes('nazorat');
-  const items = [['menu', 'Меню'], ['sync', 'Синх.']].concat(isMgr ? [['dash', 'Дашборд'], ['route', 'Маршрут'], ['clients', 'Клиенты']] : []);
+  if (!isMgr) { document.body.classList.remove('withtabs'); return; }
+  const items = [['menu', 'Меню'], ['dash', 'Дашборд'], ['route', 'Маршрут'], ['ai', 'AI'], ['clients', 'Клиенты']];
   const bar = $(`<div class="tabbar">${items.map(([k, t]) => `<button data-t="${k}">${IC[k]}<span>${t}</span></button>`).join('')}</div>`);
   const on = activeTab();
   bar.querySelectorAll('button').forEach((b) => {
@@ -460,6 +477,7 @@ function tabbar() {
       else if (t === 'sync') { b.classList.add('spinning'); sync(); }
       else if (t === 'dash') mgr('today');
       else if (t === 'route') routeView();
+      else if (t === 'ai') aiView();
       else mgr('clients');
     };
   });
@@ -470,6 +488,7 @@ function sync() {
   else if (['sales', 'debt', 'debttp', 'scan', 'scanzone'].includes(view)) show(view === 'debttp' ? 'debt' : view === 'scanzone' ? 'scan' : view, false, true);
   else if (view === 'route' || view === 'route2') loadRoute(true);
   else if (view === 'kons') konsRun(true);
+  else if (view === 'ai') aiView(true);
   else if (view.startsWith('mgr')) mgr(mgrTab, true);
   else home();
 }
@@ -730,6 +749,66 @@ function voice(btn, inp, say, done) {
     try { r.start(); } catch (e) { btn.classList.remove('rec'); rec = null; say.textContent = 'Микрофон недоступен.'; }
   };
   start(0);
+}
+
+// ---------------------------------------------------------------- 🤖 AI помощник
+let AI = { msgs: [], busy: false };
+const AI_SUG = ['2025 va 2026 yil noyabr savdosini TP bo‘yicha solishtir', 'Bu oy eng ko‘p sotgan 5 ta TP va ularning brendlari',
+                'Qarzi eng katta 10 ta mijoz', 'Kecha qaysi TP rejadagi vizitlarni bajarmagan', 'Family brendi bu oy o‘tgan oyga nisbatan qanday'];
+function aiView(reset) {
+  view = 'ai'; back(true); backTo = null;
+  if (reset === true) { AI.msgs = []; api('ai?reset=1&q=').catch(() => {}); }
+  drawAi();
+}
+function drawAi() {
+  app.replaceChildren(header('AI помощник', 'Отвечает по данным Smartup', () => aiView(true)));
+  const chat = $('<div class="chat"></div>');
+  if (!AI.msgs.length) {
+    chat.appendChild($(`<div class="bub ai">Здравствуйте! Задайте вопрос голосом или текстом (по-узбекски или по-русски) — я сам возьму данные из Smartup: продажи, заказы, визиты, долги, оплаты, клиенты.</div>`));
+  }
+  AI.msgs.forEach((m) => {
+    const b = $(`<div class="bub ${m.me ? 'me' : 'ai'}${m.err ? ' err' : ''}"></div>`);
+    b.textContent = m.text;
+    if (m.wait) b.appendChild($(`<div class="st">⏳ ${esc(m.st || 'Думаю…')}</div>`));
+    chat.appendChild(b);
+  });
+  app.appendChild(chat);
+  if (!AI.msgs.length) {
+    const sg = $('<div class="aisug"></div>');
+    AI_SUG.forEach((t) => { const x = $(`<button>💬 ${esc(t)}</button>`); x.onclick = () => aiSend(t); sg.appendChild(x); });
+    app.appendChild(sg);
+  }
+  const box = $(`<div class="aibox"><div class="kcmd"><button class="mic">🎤</button><input class="search kq" placeholder="Ваш вопрос…"><button class="go2">▶</button></div><div class="ksay"></div></div>`);
+  const inp = box.querySelector('.kq'), say = box.querySelector('.ksay');
+  const send = () => { const q = inp.value.trim(); if (q) aiSend(q); };
+  box.querySelector('.go2').onclick = send;
+  inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+  box.querySelector('.mic').onclick = (e) => voice(e.currentTarget, inp, say, send);
+  if (AI.busy) { inp.disabled = true; inp.placeholder = 'Жду ответ…'; }
+  app.appendChild(box);
+  tabbar();
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function aiSend(q) {
+  if (AI.busy) return;
+  AI.busy = true;
+  AI.msgs.push({ me: true, text: q });
+  const ans = { text: '', wait: true, st: 'Думаю…' };
+  AI.msgs.push(ans);
+  if (view === 'ai') drawAi();
+  try {
+    const r = await api('ai?q=' + encodeURIComponent(q));
+    let j = r;
+    while (j.status === 'run') {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      j = await api('ai_job?id=' + encodeURIComponent(r.id));
+      ans.st = (j.steps && j.steps.length ? 'Смотрю в Smartup: ' + j.steps[j.steps.length - 1] : 'Думаю…') + (j.sec ? ` · ${j.sec} с` : '');
+      if (view === 'ai') { const st = app.querySelectorAll('.bub .st'); if (st.length) st[st.length - 1].textContent = '⏳ ' + ans.st; }
+    }
+    ans.text = j.answer || '—'; ans.err = j.status === 'error';
+  } catch (e) { ans.text = '⚠️ ' + (e.message || 'Ошибка'); ans.err = true; }
+  ans.wait = false; AI.busy = false;
+  if (view === 'ai') drawAi();
 }
 
 // ---------------------------------------------------------------- 🗺 Маршрут (карта: какой ТП в каком районе)
