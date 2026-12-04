@@ -1090,10 +1090,36 @@ async function nakView(id) {
   const qty = (x) => (x.box > 0 && Math.abs(x.bl - Math.round(x.bl)) < 0.01 ? `${Math.round(x.bl)} бл.` : x.box > 0 ? `${String(x.bl).replace('.', ',')} бл.` : `${fmt(x.qty)} ${esc(x.unit)}`);
   const m2 = (v) => (v ? Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-');
   const line = (k, v) => `<div class="nl"><b>${k}:</b> ${esc(v || '')}</div>`;
+  n.items.forEach((x) => { x.name = String(x.name || '').split(' / ')[0]; });
   const rows = n.items.map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(x.name)}</td><td>${qty(x)}</td><td class="r">${x.sum ? m2(x.price) : '-'}</td><td class="r">${m2(x.sum)}</td></tr>`).join('');
   app.replaceChildren(header('Накладная', `${n.client} · № ${n.num || n.id}`, () => nakView(id)));
-  const tools = $(`<div class="tools nbtn"><button class="act" style="border:0">🖨 Печать / PDF</button></div>`);
-  tools.querySelector('button').onclick = () => window.print();
+  const tools = $(`<div class="nbtn" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+    <button class="act sh" style="border:0;display:block;width:100%">📤 Поделиться (Telegram и др.)</button>
+    <button class="act tgs" style="border:0;display:block;width:100%;background:#229ED9">✈️ Отправить мне в Telegram</button>
+    <div class="note nmsg" style="margin:0"></div></div>`);
+  const msg = tools.querySelector('.nmsg');
+  const fname = `Накладная_${(n.num || n.id)}.png`;
+  let shareFile = null;
+  const headers = inTg ? { 'X-Init-Data': tg.initData } : { 'X-Token': LS.get('df_token') };
+  fetch(BASE + '/api/nak_img?id=' + encodeURIComponent(id), { headers }).then((r) => (r.ok ? r.blob() : null))
+    .then((blob) => { if (blob) shareFile = new File([blob], fname, { type: 'image/png' }); }).catch(() => {});
+  tools.querySelector('.sh').onclick = async (ev) => {
+    const b = ev.currentTarget;
+    if (shareFile && navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+      try { await navigator.share({ files: [shareFile], title: 'Накладная' }); msg.textContent = ''; return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    } else if (!shareFile) { msg.textContent = '⏳ Картинка ещё готовится, нажмите через пару секунд…'; return; }
+    b.disabled = true; msg.textContent = 'Здесь «Поделиться» недоступно — отправляю вам в Telegram…';
+    try { await api('nak_send?id=' + encodeURIComponent(id)); msg.textContent = '✅ Накладная отправлена вам в чат с ботом — перешлите её нужному человеку.'; }
+    catch (e) { msg.textContent = '⚠️ ' + e.message; }
+    b.disabled = false;
+  };
+  tools.querySelector('.tgs').onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; msg.textContent = '⏳ Отправляю…';
+    try { await api('nak_send?id=' + encodeURIComponent(id)); msg.textContent = '✅ Отправлено вам в чат с ботом @Drinks_Hisobot_bot — нажмите «Переслать» и выберите человека.'; }
+    catch (e) { msg.textContent = '⚠️ ' + e.message; }
+    b.disabled = false;
+  };
   app.appendChild(tools);
   app.appendChild($(`<div class="nak">
     <div class="nt">${esc(n.company)}</div>
