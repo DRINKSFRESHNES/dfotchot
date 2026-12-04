@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>DF ОТЧОТЬ</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DF ОТЧОТЬ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f5c3a">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-secondary-bg-color,#f2f3f5);--card:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#111);
+  --muted:var(--tg-theme-hint-color,#8a8f98);--accent:var(--tg-theme-button-color,#2f80ed);--accent-fg:var(--tg-theme-button-text-color,#fff);
+  --line:rgba(127,127,127,.18);--ok:#1fa35b;--warn:#e0a100;--bad:#e5484d;--green:#92D050;--orange:#FF9A3C;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 14px}
+.top h1{font-size:22px;margin:0;font-weight:800;letter-spacing:.3px}
+.top .sub{color:var(--muted);font-size:13px}
+.btn{flex:none;white-space:nowrap;border:0;background:var(--card);color:var(--fg);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.btn:active{opacity:.6}
+.tiles{display:grid;gap:12px}
+.tile{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:18px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer}
+.tile:active{transform:scale(.985)}
+.tile .ic{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.tile b{display:block;font-size:18px}
+.tile span{color:var(--muted);font-size:13px}
+.tile .go{margin-left:auto;color:var(--muted);font-size:22px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.big{display:flex;align-items:flex-end;gap:10px}
+.big .n{font-size:40px;font-weight:800;line-height:1}
+.big .s{color:var(--muted);font-size:14px;padding-bottom:4px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-top:10px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+.kv div:nth-child(even){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;border-radius:20px;padding:7px 14px;background:var(--card);color:var(--fg);font-size:14px;font-weight:600}
+.chip.on{background:var(--accent);color:var(--accent-fg)}
+.row{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.row .h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row .t{font-weight:700;font-size:16px}
+.row .a{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .p{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:8px;border-radius:6px;background:var(--line);margin:8px 0 6px;overflow:visible}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg);opacity:.55}
+.mini{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.det{display:none;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.row.open .det{display:block}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.tabs{display:flex;background:var(--card);border-radius:12px;padding:3px;margin-bottom:12px}
+.tabs button{flex:1;border:0;background:none;color:var(--fg);padding:8px;border-radius:10px;font-weight:600;font-size:14px}
+.tabs button.on{background:var(--accent);color:var(--accent-fg)}
+.cl{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cl:last-child{border-bottom:0}
+.cl .nm{font-weight:600}
+.cl .dt{color:var(--muted);font-size:12px}
+.cl .sm{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{color:var(--muted);font-size:12px;text-align:center;margin:14px 6px}
+.msg{text-align:center;padding:40px 16px;color:var(--muted)}
+.spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.tbox{overflow-x:auto;background:#fff;border-radius:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);-webkit-overflow-scrolling:touch}
+.xt{border-collapse:collapse;font-size:11.5px;color:#111;font-variant-numeric:tabular-nums;min-width:100%}
+.xt th,.xt td{border:1px solid #cfd6c4;padding:5px 6px;white-space:nowrap;text-align:right}
+.xt th{background:#92D050;color:#111;text-align:center;font-weight:700}
+.xt td.sk,.xt th.sk{position:sticky;left:0;z-index:1;text-align:left;font-weight:700}
+.xt td.sk{background:#fff}
+.xt.blue th{background:#2F75B5;color:#fff}
+.xt.blue tr:nth-child(even) td{background:#EAF2FB}
+.xt.blue td{border-color:#b9cde3}
+.xt td.nm{text-align:left;font-weight:600;max-width:118px;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.xt tr:nth-child(even) td{background:#f3f9ec}
+.xt tr.sv td{background:#DDEBF7 !important;font-weight:700}
+.xt tr.tot td{background:#FF9A3C !important;font-weight:800}
+.pb{position:relative;min-width:92px;height:20px}
+.pb i{position:absolute;left:0;top:2px;bottom:2px;background:#9DC3E6;border-radius:3px}
+.pb span{position:relative;font-weight:700}
+.days{display:flex;gap:10px;justify-content:space-between;background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.days b{color:var(--fg)}
+h3.tt{margin:14px 4px 8px;font-size:16px}
+.xt tr.tap td{cursor:pointer}
+.xt td.cn{text-align:left;white-space:normal;min-width:130px;font-weight:600}
+.xt td .dt{font-weight:400;font-size:11px;color:#777}
+.xt td .dt.bad{color:#e5484d}.xt td .dt.warn{color:#b07b00}
+.xt tr.tap:active td{filter:brightness(.92)}
+body.withtabs .wrap{padding-bottom:96px}
+.tabbar{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-radius:24px;box-shadow:0 4px 18px rgba(0,0,0,.14);padding:6px;z-index:10}
+.tabbar button{flex:1;border:0;background:none;border-radius:18px;padding:6px 0;font-size:20px;color:#333;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabbar button span{font-size:11px;font-weight:600}
+.tabbar button.on{background:#e3effd;color:#1f6fd1}
+.tools{display:flex;gap:8px;margin-bottom:10px}
+.search{flex:1;border:0;border-radius:12px;padding:10px 12px;font-size:15px;background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.tapc{cursor:pointer}.tapc:active{opacity:.6}
+.acts{display:flex;gap:8px;margin-top:12px}
+.act{flex:1;text-align:center;text-decoration:none;background:var(--accent);color:var(--accent-fg);border-radius:12px;padding:10px;font-weight:700;font-size:14px}
+h3.tt small{font-size:12px}
+.top .bk{flex:none;border:0;background:var(--card);border-radius:12px;width:38px;height:38px;font-size:26px;line-height:1;margin-right:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);color:var(--fg)}
+.top .tt2{flex:1;min-width:0}
+.login{text-align:center;padding:40px 10px}
+.login .logo{width:84px;height:84px;margin:0 auto 14px;border-radius:22px;background:linear-gradient(135deg,#2f8a4f,#1f5c3a);color:#fff;font-weight:900;font-size:34px;display:flex;align-items:center;justify-content:center}
+.login h1{margin:0 0 10px}
+.login p{color:var(--muted);line-height:1.6;font-size:14px}
+.login .code{width:100%;text-align:center;font-size:26px;letter-spacing:8px;margin:10px 0}
+.login .act{display:block;width:100%;border:0}
+.note.err{color:var(--bad)}
+.card.hint{font-size:13px;line-height:1.6;background:#eef6ff}
+.leg{display:flex;gap:12px;justify-content:center;color:var(--muted);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v) => Math.round(v || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
+const cls = (p, norm) => p >= norm ? 'ok' : (p >= norm * 0.8 ? 'warn' : 'bad');
+const col = (c) => ({ok:'var(--ok)', warn:'var(--warn)', bad:'var(--bad)'}[c]);
+const app = document.getElementById('app');
+let view = 'home', state = {};
+
+// --- Telegram ichida yoki alohida ilova (ikonka) sifatida
+const inTg = !!(tg && tg.initData);
+const LS = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+             set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+let BASE = '';
+async function resolveBase() {
+  if (inTg || !/github\.io$/.test(location.hostname)) return;          // Telegram yoki bot serverining o'zi — nisbiy manzil
+  BASE = LS.get('df_base');
+  try {
+    const c = await fetch('config.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json());
+    BASE = c.api || BASE;
+    if (c.repo) {                                                         // GitHub API — Pages keshini kutmasdan eng yangi manzil
+      const g = await fetch(`https://api.github.com/repos/${c.repo}/contents/config.json?t=${Date.now()}`).then((r) => r.ok ? r.json() : null);
+      if (g && g.content) BASE = JSON.parse(atob(g.content.replace(/\s/g, ''))).api || BASE;
+    }
+  } catch (e) {}
+  LS.set('df_base', BASE);
+}
+async function api(name, force) {
+  const headers = inTg ? { 'X-Init-Data': tg.initData } : { 'X-Token': LS.get('df_token') };
+  let r;
+  try { r = await fetch(BASE + '/api/' + name + (force ? (name.includes('?') ? '&' : '?') + 'force=1' : ''), { headers }); }
+  catch (e) { const er = new Error('Сервер недоступен: компьютер с ботом выключен или бот перезапускается. Попробуйте через 1–2 минуты.'); er.code = 0; throw er; }
+  const j = await r.json().catch(() => ({ error: 'Сервер не ответил' }));
+  if (r.status === 401 && !inTg) { LS.set('df_token', ''); showLogin(); const e = new Error('login'); e.code = 401; e.silent = true; throw e; }
+  if (!r.ok) { const e = new Error(j.error || 'Ошибка'); e.id = j.id; e.code = r.status; throw e; }
+  return j;
+}
+function showLogin(msg) {
+  back(false); sections = null;
+  app.replaceChildren($(`<div class="login"><div class="logo">DF</div><h1>DF ОТЧОТЬ</h1>
+    <p>1. Откройте Telegram-бот <b>@Drinks_Hisobot_bot</b> и отправьте команду <b>/kod</b>.<br>2. Введите полученный 6-значный код:</p>
+    <input class="search code" inputmode="numeric" maxlength="6" placeholder="••••••"><button class="act">Войти</button>
+    <div class="note err">${esc(msg || '')}</div></div>`));
+  const inp = app.querySelector('input'), btn = app.querySelector('button');
+  const go = async () => {
+    btn.disabled = true;
+    try {
+      const r = await fetch(BASE + '/api/login?code=' + encodeURIComponent(inp.value.trim()));
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Ошибка');
+      LS.set('df_token', j.token); home();
+    } catch (e) { showLogin(e.message.includes('fetch') ? 'Сервер недоступен, попробуйте позже.' : e.message); }
+  };
+  btn.onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  inp.focus();
+}
+let backTo = null;
+function goBack() { if (backTo) { const f = backTo; backTo = null; f(); } else if (view === 'scanzone') drawScan(); else if (view === 'debttp') drawDebt(); else home(); }
+function back(on) {
+  if (inTg) on ? tg.BackButton.show() : tg.BackButton.hide();
+}
+if (inTg) tg.BackButton.onClick(goBack);
+function header(title, sub, refresh) {
+  const h = $(`<div class="top">${!inTg && view !== 'home' ? '<button class="bk">‹</button>' : ''}<div class="tt2"><h1>${esc(title)}</h1><div class="sub">${esc(sub || '')}</div></div>${refresh ? '<button class="btn rf">↻ Обновить</button>' : ''}</div>`);
+  if (refresh) h.querySelector('.rf').onclick = refresh;
+  const bk = h.querySelector('.bk'); if (bk) bk.onclick = goBack;
+  return h;
+}
+function loading(text) {
+  app.replaceChildren($(`<div class="msg"><div class="spin"></div>${esc(text)}</div>`));
+}
+function fail(e) {
+  if (e.silent) return;
+  const extra = e.code === 403 ? `<br><br>Ваш Telegram ID: <b>${esc(e.id)}</b><br>Отправьте его администратору бота.` : '';
+  app.replaceChildren($(`<div class="msg">⚠️ ${esc(e.message)}${extra}<br><br><button class="btn">На главную</button></div>`));
+  app.querySelector('button').onclick = home;
+}
+
+// ---------------------------------------------------------------- главная
+let sections = null;
+async function home() {
+  backTo = null; document.body.classList.remove('withtabs');
+  view = 'home'; back(false);
+  const name = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : '';
+  if (!sections) {
+    loading('Загрузка…');
+    try { sections = (await api('me')).sections || []; } catch (e) { fail(e); return; }
+  }
+  app.replaceChildren(header('DF ОТЧОТЬ', name ? 'Здравствуйте, ' + name + '!' : 'Отчёты DRINKS FRESHNESS'));
+  const tiles = $('<div class="tiles"></div>');
+  [['nazorat', '👔', 'Контроль ТП', 'Продажи и визиты за сегодня, клиенты', '#efe7fb'],
+   ['sales', '📈', 'Sales', 'План / факт продаж по ТП', '#e8f6dd'],
+   ['debt', '💳', 'Дебиторка', 'Долги клиентов по ТП', '#fff0e3'],
+   ['scan', '🧊', 'Сканинг ХО', 'Сканирование холодильников', '#e4effd']].filter(([k]) => sections.includes(k)).forEach(([k, ic, t, s, bg]) => {
+    const el = $(`<div class="tile"><div class="ic" style="background:${bg}">${ic}</div><div><b>${t}</b><span>${s}</span></div><div class="go">›</div></div>`);
+    el.onclick = () => (k === 'nazorat' ? mgr('today') : show(k));
+    tiles.appendChild(el);
+  });
+  app.appendChild(tiles);
+  app.appendChild($('<div class="note">Данные обновляются из Smartup при открытии раздела</div>'));
+  const standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!inTg && !standalone) app.appendChild($(`<div class="card hint">📲 <b>Установить как приложение:</b><br>iPhone — Safari → кнопка «Поделиться» → «На экран Домой».<br>Android — Chrome → ⋮ → «Установить приложение».</div>`));
+  if (!inTg) app.appendChild($('<div class="note"><a href="#" class="out">Выйти</a></div>')).querySelector('.out').onclick = (e) => { e.preventDefault(); LS.set('df_token', ''); showLogin(); };
+}
+
+async function show(name, keep, force) {
+  view = name; back(true);
+  if (!(keep && state[name])) {
+    loading({sales: 'Загружаю продажи из Smartup…', debt: 'Загружаю долги…', scan: 'Загружаю сканинг из Smartup (до 1–2 минут)…'}[name]);
+    try { state[name] = await api(name, force); } catch (e) { fail(e); return; }
+  }
+  ({sales: drawSales, debt: drawDebt, scan: drawScan})[name]();
+}
+
+// ---------------------------------------------------------------- общие
+const TEAMS = ['Все', 'SV 8', 'SV 11', 'SV 13', 'OPT / EDU'];
+let team = 'Все';
+function chipsBar(redraw, present) {
+  const bar = $('<div class="chips"></div>');
+  TEAMS.filter((t) => t === 'Все' || !present || present.has(t)).forEach((t) => {
+    const c = $(`<button class="chip${t === team ? ' on' : ''}">${esc(t === 'Все' ? 'Общий' : t)}</button>`);
+    c.onclick = () => { team = t; redraw(); };
+    bar.appendChild(c);
+  });
+  return bar;
+}
+const pc = (x) => (Math.round(x * 1000) / 10).toFixed(1).replace('.', ',') + '%';
+const projBg = (x) => x >= 0.8 ? '#C6EFCE' : x >= 0.5 ? '#FFEB9C' : '#FFC7CE';
+function tableBox(html, extra) { return $(`<div class="tbox"><table class="xt ${extra || ''}">${html}</table></div>`); }
+
+// ---------------------------------------------------------------- Sales (как Sales Drinkss)
+function drawSales() {
+  const it = state.sales, d = it.data;
+  app.replaceChildren(header('Sales · ' + d.month, 'Обновлено ' + it.updated, () => show('sales', false, true)));
+  [it.note, d.note].filter(Boolean).forEach((n) => app.appendChild($(`<div class="note">${esc(n)}</div>`)));
+  const present = new Set(d.blocks.flatMap((b) => b.rows.map((r) => r.team)).filter(Boolean));
+  app.appendChild(chipsBar(drawSales, present));
+  app.appendChild($(`<div class="days"><span>Рабочих дней <b>${d.days[0]}</b></span><span>Отработано <b>${d.days[1]}</b></span><span>Осталось <b>${d.days[2]}</b></span></div>`));
+  d.blocks.forEach((bl) => {
+    let rows = bl.rows;
+    if (team !== 'Все') rows = rows.filter((r) => r.team === team && r.kind !== 'total');
+    if (!rows.length) return;
+    let th1 = '<tr><th class="sk" rowspan="2">Code SR</th><th rowspan="2">Full name</th>', th2 = '<tr>';
+    bl.groups.forEach((g) => { th1 += `<th colspan="${g.heads.length}">${esc(g.name)}</th>`; g.heads.forEach((x) => { th2 += `<th>${esc(x)}</th>`; }); });
+    let body = '';
+    rows.forEach((r) => {
+      const rc = r.kind === 'total' ? 'tot' : r.kind === 'sv' ? 'sv' : '';
+      body += `<tr class="${rc}"><td class="sk">${esc(r.code)}</td><td class="nm">${esc(r.name)}</td>`;
+      let i = 0;
+      bl.groups.forEach((g) => g.heads.forEach(() => {
+        const c = r.cells[i++];
+        if (!c) body += '<td>—</td>';
+        else if ('p' in c) body += `<td style="${c.proj && r.kind !== 'total' ? 'background:' + projBg(c.p) : ''}">${pc(c.p)}</td>`;
+        else body += `<td>${g.int ? c.n : fmt(c.n)}</td>`;
+      }));
+      body += '</tr>';
+    });
+    app.appendChild(tableBox(`<thead>${th1}</tr>${th2}</tr></thead><tbody>${body}</tbody>`));
+  });
+  app.appendChild($(`<div class="note">Таблицу можно листать вправо. Projection: зелёный ≥ 80%, жёлтый 50–79%, красный &lt; 50%. SV — команда, Manager — итого.</div>`));
+}
+
+// ---------------------------------------------------------------- Дебиторка (по ТП, нажатие — клиенты)
+let debtTp = null;
+function drawDebt() {
+  view = 'debt';
+  const it = state.debt, d = it.data;
+  const sub = [d.dates.naxd ? 'KONSIG от ' + d.dates.naxd : '', d.dates.perech ? 'перечисление от ' + d.dates.perech : ''].filter(Boolean).join(' · ');
+  app.replaceChildren(header('Дебиторка', sub, () => show('debt', false, true)));
+  app.appendChild(chipsBar(drawDebt, new Set(d.items.map((x) => x.team))));
+  const items = team === 'Все' ? d.items : d.items.filter((x) => x.team === team);
+  const S = (rs, k) => rs.reduce((a, r) => a + r[k], 0);
+  let body = '';
+  const groups = team === 'Все' ? [...new Set(items.map((x) => x.team))] : [team];
+  groups.forEach((g) => {
+    const rs = items.filter((x) => x.team === g);
+    rs.forEach((r) => { body += `<tr class="tap" data-tp="${esc(r.tp)}"><td class="sk">${esc(r.tp)} ›</td><td>${fmt(r.naxd)}</td><td>${fmt(r.perech)}</td><td><b>${fmt(r.naxd + r.perech)}</b></td></tr>`; });
+    if (team === 'Все') body += `<tr class="sv"><td class="sk">${esc(g)}</td><td>${fmt(S(rs, 'naxd'))}</td><td>${fmt(S(rs, 'perech'))}</td><td>${fmt(S(rs, 'naxd') + S(rs, 'perech'))}</td></tr>`;
+  });
+  body += `<tr class="tot"><td class="sk">Итого</td><td>${fmt(S(items, 'naxd'))}</td><td>${fmt(S(items, 'perech'))}</td><td>${fmt(S(items, 'naxd') + S(items, 'perech'))}</td></tr>`;
+  const box = tableBox(`<thead><tr><th class="sk">ТП</th><th>Наличные</th><th>Перечисл.</th><th>Итого</th></tr></thead><tbody>${body}</tbody>`);
+  box.querySelectorAll('tr.tap').forEach((tr) => { tr.onclick = () => { debtTp = tr.dataset.tp; drawDebtTp(); }; });
+  app.appendChild(box);
+  app.appendChild($(`<div class="note">Нажмите на ТП — список клиентов и их долги. Наличные — последний файл KONSIG (FAMILY), Перечисление — последний файл дебиторов.</div>`));
+}
+function drawDebtTp() {
+  view = 'debttp';
+  const r = state.debt.data.items.find((x) => x.tp === debtTp);
+  if (!r) { drawDebt(); return; }
+  const cl = r.clients || [];
+  app.replaceChildren(header(r.tp, `${cl.length} клиентов · итого ${fmt(r.naxd + r.perech)}`));
+  app.appendChild($(`<div class="card"><div class="kv"><div>Наличные</div><div>${fmt(r.naxd)}</div><div>Перечисление</div><div>${fmt(r.perech)}</div>
+    <div>Итого</div><div>${fmt(r.naxd + r.perech)}</div></div></div>`));
+  let body = '';
+  cl.forEach((c, i) => {
+    const st = c.late === null ? '' : c.late > 0 ? `<div class="dt bad">просрочка ${c.late} дн. · срок ${esc(c.due)}</div>` : `<div class="dt warn">срок сегодня</div>`;
+    const due = c.late === null && c.due ? `<div class="dt">срок ${esc(c.due)}</div>` : '';
+    body += `<tr><td class="cn">${i + 1}. ${esc(c.name)}${st}${due}</td><td>${c.naxd ? fmt(c.naxd) : '-'}</td><td>${c.perech ? fmt(c.perech) : '-'}</td><td><b>${fmt(c.naxd + c.perech)}</b></td></tr>`;
+  });
+  body += `<tr class="tot"><td class="cn">Итого</td><td>${fmt(r.naxd)}</td><td>${fmt(r.perech)}</td><td>${fmt(r.naxd + r.perech)}</td></tr>`;
+  app.appendChild(tableBox(`<thead><tr><th>Клиент</th><th>Нал.</th><th>Переч.</th><th>Итого</th></tr></thead><tbody>${body}</tbody>`));
+}
+
+// ---------------------------------------------------------------- Сканинг ХО (по агентам и супервайзерам)
+const scanCls = (x) => x >= 0.8 ? 'ok' : x >= 0.5 ? 'warn' : 'bad';
+const scanBg = (x) => x >= 0.8 ? '#C6EFCE' : x >= 0.5 ? '#FFEB9C' : '#FFC7CE';
+let scanZone = null;
+function drawScan() {
+  view = 'scan';
+  const it = state.scan, d = it.data;
+  app.replaceChildren(header('Сканинг ХО', (d.month ? d.month + ' · ' : '') + 'обновлено ' + it.updated, () => show('scan', false, true)));
+  if (it.note) app.appendChild($(`<div class="note">${esc(it.note)}</div>`));
+  app.appendChild(chipsBar(drawScan, new Set(d.agents.map((a) => a.team))));
+  const ag = team === 'Все' ? d.agents : d.agents.filter((a) => a.team === team);
+  const sv = team === 'Все' ? d.supervisors : d.supervisors.filter((s) => s.team === team);
+  const tot = ag.reduce((a, r) => a + r.total, 0), sc = ag.reduce((a, r) => a + r.scanned, 0), p = tot ? sc / tot : 0;
+  app.appendChild($(`<div class="card"><div class="big"><div class="n ${scanCls(p)}">${pc(p)}</div><div class="s">отсканировано</div></div>
+    <div class="bar"><i style="width:${Math.min(p * 100, 100)}%;background:${col(scanCls(p))}"></i></div>
+    <div class="kv"><div>Всего ХО</div><div>${fmt(tot)}</div><div>Отсканировано</div><div>${fmt(sc)}</div><div>Осталось</div><div class="bad">${fmt(tot - sc)}</div></div></div>`));
+  const pcell = (r) => { const x = r.total ? r.scanned / r.total : 0; return `<td style="background:${scanBg(x)};font-weight:700">${pc(x)}</td>`; };
+  const line = (a, r, zone) => `<tr${zone ? ` data-z="${esc(zone)}" class="tap"` : ''}><td class="sk">${esc(a)}${zone ? ' ›' : ''}</td><td>${fmt(r.total)}</td><td>${r.scanned ? fmt(r.scanned) : '-'}</td><td>${fmt(r.total - r.scanned)}</td>${pcell(r)}</tr>`;
+  const total = (rs) => { const t = rs.reduce((a, r) => a + r.total, 0), s = rs.reduce((a, r) => a + r.scanned, 0);
+    return `<tr class="tot"><td class="sk">Итого</td><td>${fmt(t)}</td><td>${fmt(s)}</td><td>${fmt(t - s)}</td><td>${pc(t ? s / t : 0)}</td></tr>`; };
+  const head = (a) => `<thead><tr><th class="sk">${a}</th><th>Всего ХО</th><th>Скан.</th><th>Не скан.</th><th>%</th></tr></thead>`;
+  app.appendChild($('<h3 class="tt">По Агентом</h3>'));
+  const box = tableBox(head('Рабочее место') + '<tbody>' + ag.map((a) => line(a.zone, a, a.zone)).join('') + total(ag) + '</tbody>', 'blue');
+  box.querySelectorAll('tr.tap').forEach((tr) => { tr.onclick = () => { scanZone = tr.dataset.z; drawMissing(); }; });
+  app.appendChild(box);
+  if (sv.length) {
+    app.appendChild($('<h3 class="tt">По Супервайзером</h3>'));
+    app.appendChild(tableBox(head('Супервайзер') + '<tbody>' + sv.map((s) => line(s.name, s)).join('') + (sv.length > 1 ? total(sv) : '') + '</tbody>', 'blue'));
+  }
+  app.appendChild($(`<div class="leg"><span class="bad">● до 50%</span><span class="warn">● 50–79%</span><span class="ok">● от 80%</span></div>`));
+  app.appendChild($(`<div class="note">Нажмите на ТП — список клиентов, у которых ХО ещё не отсканирован.</div>`));
+}
+function drawMissing() {
+  view = 'scanzone';
+  const a = state.scan.data.agents.find((x) => x.zone === scanZone);
+  if (!a) { drawScan(); return; }
+  const x = a.total ? a.scanned / a.total : 0;
+  app.replaceChildren(header(a.zone, `${a.sv} · отсканировано ${a.scanned} из ${a.total}`));
+  app.appendChild($(`<div class="card"><div class="big"><div class="n ${scanCls(x)}">${pc(x)}</div><div class="s">не отсканировано: ${a.total - a.scanned}</div></div>
+    <div class="bar"><i style="width:${Math.min(x * 100, 100)}%;background:${col(scanCls(x))}"></i></div></div>`));
+  const card = $('<div class="card"></div>');
+  const miss = a.missing || [];
+  if (!miss.length) card.appendChild($(a.total > a.scanned ? '<div class="msg">Список клиентов не загружен — нажмите «Обновить» в Сканинг ХО.</div>' : '<div class="msg">Все ХО отсканированы ✅</div>'));
+  miss.forEach((m, i) => card.appendChild($(`<div class="cl"><div><div class="nm">${i + 1}. ${esc(m.name)}</div>${m.serial ? `<div class="dt">ХО № ${esc(m.serial)}</div>` : ''}</div></div>`)));
+  app.appendChild(card);
+}
+
+// ---------------------------------------------------------------- 👔 Контроль ТП (менеджер)
+let mgrTab = 'today';
+const pctCls = (p) => p >= 80 ? 'ok' : p >= 50 ? 'warn' : 'bad';
+const ST = {ok: ['✅', 'Визит + заказ'], fast: ['⚡', 'Быстрый заказ (вне визита)'], order: ['⚡', 'Заказ без визита'], visit: ['👁', 'Визит без заказа'],
+            miss: ['❌', 'Не посещён'], wait: ['⏳', 'Ещё не посещён']};
+function tabbar() {
+  document.body.classList.add('withtabs');
+  const bar = $(`<div class="tabbar"><button data-t="home">🏠<span>Главная</span></button><button data-t="today">📊<span>Сегодня</span></button><button data-t="clients">👥<span>Клиенты</span></button></div>`);
+  bar.querySelectorAll('button').forEach((b) => {
+    if (b.dataset.t === mgrTab) b.classList.add('on');
+    b.onclick = () => (b.dataset.t === 'home' ? home() : mgr(b.dataset.t));
+  });
+  app.appendChild(bar);
+}
+async function mgr(tab, force) {
+  mgrTab = tab; view = 'mgr'; back(true); backTo = null;
+  if (!state[tab] || force) {
+    loading(tab === 'today' ? 'Загружаю визиты и заказы из Smartup…' : 'Загружаю клиентов и долги из Smartup…');
+    try { state[tab] = await api(tab, force); } catch (e) { fail(e); return; }
+  }
+  tab === 'today' ? drawToday() : drawClientsTp();
+}
+function drawToday() {
+  const it = state.today, d = it.data;
+  app.replaceChildren(header('Сегодня · ' + d.day, 'обновлено ' + it.updated, () => mgr('today', true)));
+  app.appendChild(chipsBar(drawToday, new Set(d.zones.map((z) => z.team))));
+  const zs = team === 'Все' ? d.zones : d.zones.filter((z) => z.team === team);
+  const S = (k) => zs.reduce((a, z) => a + z[k], 0);
+  const plan = S('plan'), vis = S('visited'), p = plan ? Math.round(vis / plan * 100) : 0;
+  app.appendChild($(`<div class="card"><div class="big"><div class="n">${fmt(S('amount'))}</div><div class="s">сум продано</div></div>
+    <div class="kv"><div>Заказов</div><div>${fmt(S('orders'))}</div><div>Визиты по плану</div><div class="${pctCls(p)}">${vis} из ${plan} · ${p}%</div>
+    <div>Внеплановые визиты</div><div>${S('extra')}</div><div>Быстрые заказы</div><div class="${S('fast') ? 'bad' : ''}">${S('fast')}</div></div></div>`));
+  zs.slice().sort((a, b) => b.amount - a.amount).forEach((z) => {
+    const k = pctCls(z.pct);
+    const el = $(`<div class="row"><div class="h"><div style="min-width:0"><div class="t">${esc(z.zone)}</div><div class="a">${z.first ? z.first + ' – ' + z.last : 'визитов ещё нет'}${z.fast ? ' · <span class="bad">⚡ ' + z.fast + '</span>' : ''}</div></div><div class="p" style="font-size:17px">${fmt(z.amount)}</div></div>
+      <div class="bar"><i style="width:${Math.min(z.pct, 100)}%;background:${col(k)}"></i></div>
+      <div class="mini"><span class="${k}">визит ${z.visited}/${z.plan} · ${z.pct}%</span><span>заказов ${z.orders}</span></div></div>`);
+    el.onclick = () => drawTodayTp(z.zone);
+    app.appendChild(el);
+  });
+  app.appendChild($('<div class="note">Нажмите на ТП — клиенты по плану на сегодня: кто посещён, где заказ, сумма и долг.</div>'));
+  tabbar();
+}
+function drawTodayTp(zone) {
+  const z = state.today.data.zones.find((x) => x.zone === zone);
+  if (!z) return drawToday();
+  view = 'mgr2'; backTo = drawToday;
+  app.replaceChildren(header(z.zone, `сегодня: ${fmt(z.amount)} сум · визит ${z.visited}/${z.plan}`));
+  const card = $('<div class="card"></div>');
+  z.clients.forEach((c) => {
+    const [ic, tx] = ST[c.state] || ['•', c.state];
+    const el = $(`<div class="cl tapc"><div><div class="nm">${ic} ${esc(c.name)}</div><div class="dt">${tx}${c.time ? ' · ' + c.time : ''}${c.planned ? '' : ' · вне плана'}${c.debt ? ' · <span class="bad">долг ' + fmt(c.debt) + '</span>' : ''}</div></div><div class="sm">${c.amount ? fmt(c.amount) : '—'}</div></div>`);
+    if (c.pid && /^\d+$/.test(c.pid)) el.onclick = () => drawClient(c.pid, () => drawTodayTp(zone));
+    card.appendChild(el);
+  });
+  app.appendChild(card);
+  app.appendChild($(`<div class="leg"><span>✅ визит+заказ</span><span>👁 без заказа</span><span>⚡ быстрый</span><span>❌ не был</span></div>`));
+  tabbar();
+}
+function drawClientsTp() {
+  const it = state.clients, d = it.data;
+  app.replaceChildren(header('Клиенты', 'долги из Smartup · ' + it.updated, () => mgr('clients', true)));
+  app.appendChild(chipsBar(drawClientsTp, new Set(d.zones.map((z) => z.team))));
+  const zs = team === 'Все' ? d.zones : d.zones.filter((z) => z.team === team);
+  zs.forEach((z) => {
+    const debt = z.clients.reduce((a, c) => a + c.debt, 0), over = z.clients.reduce((a, c) => a + c.over, 0), n = z.clients.filter((c) => c.debt).length;
+    const el = $(`<div class="row"><div class="h"><div><div class="t">${esc(z.zone)} ›</div><div class="a">${z.clients.length} клиентов · должников ${n}</div></div>
+      <div style="text-align:right"><div class="p" style="font-size:16px">${fmt(debt)}</div>${over ? `<div class="a bad">просрочено ${fmt(over)}</div>` : ''}</div></div></div>`);
+    el.onclick = () => drawClientList(z.zone);
+    app.appendChild(el);
+  });
+  tabbar();
+}
+let onlyDebt = false, query = '';
+function drawClientList(zone) {
+  const z = state.clients.data.zones.find((x) => x.zone === zone);
+  if (!z) return drawClientsTp();
+  view = 'mgr2'; backTo = drawClientsTp;
+  app.replaceChildren(header(z.zone, `${z.clients.length} клиентов`));
+  const tools = $(`<div class="tools"><input class="search" placeholder="Поиск клиента…" value="${esc(query)}"><button class="chip${onlyDebt ? ' on' : ''}">Должники</button></div>`);
+  const list = $('<div class="card"></div>');
+  const fill = () => {
+    list.replaceChildren();
+    const q = query.trim().toLowerCase();
+    const rs = z.clients.filter((c) => (!onlyDebt || c.debt) && (!q || c.name.toLowerCase().includes(q) || c.tin.includes(q)));
+    if (!rs.length) list.appendChild($('<div class="msg">Ничего не найдено</div>'));
+    rs.slice(0, 400).forEach((c) => {
+      const el = $(`<div class="cl tapc"><div><div class="nm">${esc(c.name)}</div><div class="dt">${c.tin ? 'ИНН ' + esc(c.tin) : ''}${c.phone ? ' · ' + esc(c.phone) : ''}</div></div><div class="sm ${c.over ? 'bad' : ''}">${c.debt ? fmt(c.debt) : ''}</div></div>`);
+      el.onclick = () => drawClient(c.pid, () => drawClientList(zone));
+      list.appendChild(el);
+    });
+  };
+  tools.querySelector('input').oninput = (e) => { query = e.target.value; fill(); };
+  tools.querySelector('button').onclick = (e) => { onlyDebt = !onlyDebt; e.target.classList.toggle('on', onlyDebt); fill(); };
+  app.appendChild(tools); app.appendChild(list); fill();
+  tabbar();
+}
+async function drawClient(pid, from) {
+  view = 'mgr3'; backTo = from;
+  loading('Загружаю карточку клиента…');
+  let c;
+  try { c = (await api('client?id=' + encodeURIComponent(pid))).data; } catch (e) { fail(e); return; }
+  backTo = from;
+  app.replaceChildren(header(c.name || 'Клиент', c.zone || ''));
+  const debts = c.debts || [], dsum = debts.reduce((a, x) => a + x.sum, 0), dover = debts.filter((x) => x.late > 0).reduce((a, x) => a + x.sum, 0);
+  const ll = String(c.latlng || '').split(',').map(Number);
+  const links = [c.phone ? `<a class="act" href="tel:${esc(String(c.phone).replace(/[^+\d]/g, ''))}">📞 Позвонить</a>` : '',
+                 ll.length === 2 && ll[0] && ll[1] ? `<a class="act" href="https://yandex.uz/maps/?pt=${ll[1]},${ll[0]}&z=17&l=map" target="_blank">📍 На карте</a>` : ''].join('');
+  app.appendChild($(`<div class="card"><div class="kv">
+    <div>ИНН</div><div>${esc(c.tin || '—')}</div><div>Рабочая зона</div><div>${esc(c.zone || '—')}</div>
+    <div>Регион</div><div>${esc(c.region || '—')}</div><div>Телефон</div><div>${esc(c.phone || '—')}</div>
+    ${c.address ? `<div>Адрес</div><div>${esc(c.address)}</div>` : ''}
+    ${(c.groups || []).map((g) => `<div>${esc(g.k)}</div><div>${esc(g.v)}</div>`).join('')}
+    <div>Статус</div><div>${esc(c.state || '—')}</div></div>${links ? `<div class="acts">${links}</div>` : ''}</div>`));
+  app.appendChild($(`<h3 class="tt">💳 Долг: <span class="${dover ? 'bad' : ''}">${fmt(dsum)}</span>${dover ? ` <small class="bad">(просрочено ${fmt(dover)})</small>` : ''}</h3>`));
+  if (debts.length) {
+    let b = '';
+    debts.forEach((x) => { b += `<tr><td class="cn">${esc(x.date)}<div class="dt ${x.late > 0 ? 'bad' : ''}">срок ${esc(x.due || '—')}${x.late > 0 ? ' · просрочка ' + x.late + ' дн.' : ''}</div></td><td>${esc(x.type)}</td><td><b>${fmt(x.sum)}</b></td></tr>`; });
+    b += `<tr class="tot"><td class="cn">Итого</td><td></td><td>${fmt(dsum)}</td></tr>`;
+    app.appendChild(tableBox(`<thead><tr><th>Отгрузка</th><th>Оплата</th><th>Сумма</th></tr></thead><tbody>${b}</tbody>`));
+  } else app.appendChild($(`<div class="note">${c.debts_error ? 'Долг не загружен: ' + esc(c.debts_error) : 'Долга нет ✅'}</div>`));
+  const orders = c.orders || [];
+  app.appendChild($(`<h3 class="tt">🧾 Последние заказы</h3>`));
+  if (orders.length) {
+    let b = '';
+    orders.forEach((o) => { b += `<tr><td class="cn">${esc(o.time)}<div class="dt">доставка ${esc(o.delivery || '—')}</div></td><td>${esc(o.status)}</td><td><b>${fmt(o.sum)}</b></td></tr>`; });
+    app.appendChild(tableBox(`<thead><tr><th>Дата</th><th>Статус</th><th>Сумма</th></tr></thead><tbody>${b}</tbody>`));
+  } else app.appendChild($('<div class="note">Заказов нет</div>'));
+  const vs = c.visits || [];
+  app.appendChild($(`<h3 class="tt">🚶 Визиты (45 дней)</h3>`));
+  const vc = $('<div class="card"></div>');
+  if (vs.length) vs.forEach((v) => vc.appendChild($(`<div class="cl"><div class="nm">${esc(v.begun)}${v.ended ? ' – ' + esc(v.ended) : ''}</div><div class="dt">${esc(v.zone)}</div></div>`)));
+  else vc.appendChild($(`<div class="msg">${c.visits_error ? 'Визиты не загружены' : 'Визитов не было'}</div>`));
+  app.appendChild(vc);
+  const xo = c.xo || [];
+  app.appendChild($(`<h3 class="tt">🧊 Холодильники: ${xo.length}</h3>`));
+  if (xo.length) { const xc = $('<div class="card"></div>'); xo.forEach((x) => xc.appendChild($(`<div class="cl"><div class="nm">${esc(x.name)}</div><div class="dt">№ ${esc(x.serial)}</div></div>`))); app.appendChild(xc); }
+  tabbar();
+}
+
+(async () => {
+  await resolveBase();
+  if (!inTg && 'serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!inTg && !LS.get('df_token')) showLogin(); else home();
+})();
+</script>
+</body>
+</html>
