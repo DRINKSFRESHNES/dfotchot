@@ -304,9 +304,11 @@ h3.tt small{font-size:12px}
 .aisug{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
 .aisug button{border:0;border-radius:14px;padding:8px 11px;background:var(--card);color:var(--fg);font-size:13px;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .login{text-align:center;padding:40px 10px}
-.login .logo{width:84px;height:84px;margin:0 auto 14px;border-radius:22px;background:linear-gradient(135deg,#2f8a4f,#1f5c3a);color:#fff;font-weight:900;font-size:34px;display:flex;align-items:center;justify-content:center}
+.login .logo{width:84px;height:84px;margin:0 auto 14px;border-radius:22px;background:#2F5BEA;color:#fff;font-weight:900;font-size:34px;display:flex;align-items:center;justify-content:center}
 .login h1{margin:0 0 10px}
 .login p{color:var(--muted);line-height:1.6;font-size:14px}
+.login .lu,.login .lp{width:100%;display:block}
+.login .lp{margin-bottom:12px}
 .login .code{width:100%;text-align:center;font-size:26px;letter-spacing:8px;margin:10px 0}
 .login .act{display:block;width:100%;border:0}
 .note.err{color:var(--bad)}
@@ -320,7 +322,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261204-2335';
+const APP_VER = '20261205-0010';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -359,27 +361,37 @@ async function api(name, force) {
   if (!r.ok) { const e = new Error(j.error || 'Ошибка'); e.id = j.id; e.code = r.status; throw e; }
   return j;
 }
-function showLogin(msg) {
+function showLogin(msg, mode) {
   hideSplash();
   back(false); sections = null;
+  const sv = mode === 'sv' || (!mode && LS.get('df_mode') === 'sv');
   app.replaceChildren($(`<div class="login"><div class="logo">DF</div><h1>Smart DF</h1>
-    <p>1. Откройте Telegram-бот <b>@Drinks_Hisobot_bot</b> и отправьте команду <b>/kod</b>.<br>2. Введите полученный 6-значный код:</p>
-    <input class="search code" inputmode="numeric" maxlength="6" placeholder="••••••"><button class="act">Войти</button>
+    <div class="seg" style="margin:6px 0 14px"><button data-m="kod" class="${sv ? '' : 'on'}">Менеджер</button><button data-m="sv" class="${sv ? 'on' : ''}">Супервайзер</button></div>
+    ${sv ? `<p>Введите логин и пароль, которые выдал руководитель:</p>
+      <input class="search lu" autocapitalize="none" autocomplete="username" placeholder="Логин" style="margin-bottom:8px">
+      <input class="search lp" type="password" autocomplete="current-password" placeholder="Пароль">` :
+    `<p>1. Откройте Telegram-бот <b>@Drinks_Hisobot_bot</b> и отправьте команду <b>/kod</b>.<br>2. Введите полученный 6-значный код:</p>
+      <input class="search code" inputmode="numeric" maxlength="6" placeholder="••••••">`}
+    <button class="act go">Войти</button>
     <div class="note err">${esc(msg || '')}</div></div>`));
-  const inp = app.querySelector('input'), btn = app.querySelector('button');
+  app.querySelectorAll('.seg button').forEach((b) => { b.onclick = () => { LS.set('df_mode', b.dataset.m); showLogin('', b.dataset.m); }; });
+  const btn = app.querySelector('.go');
   const go = async () => {
     btn.disabled = true;
     try {
-      const r = await fetch(BASE + '/api/login?code=' + encodeURIComponent(inp.value.trim()));
+      const url = sv ? '/api/login_sv?u=' + encodeURIComponent(app.querySelector('.lu').value.trim()) + '&p=' + encodeURIComponent(app.querySelector('.lp').value)
+                     : '/api/login?code=' + encodeURIComponent(app.querySelector('.code').value.trim());
+      const r = await fetch(BASE + url);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Ошибка');
-      LS.set('df_token', j.token); LS.set('df_name', j.name || ''); home();
-    } catch (e) { showLogin(e.message.includes('fetch') ? 'Сервер недоступен, попробуйте позже.' : e.message); }
+      LS.set('df_token', j.token); LS.set('df_name', sv ? '' : (j.name || '')); LS.set('df_mode', sv ? 'sv' : 'kod'); home(true);
+    } catch (e) { showLogin(e.message.includes('fetch') ? 'Сервер недоступен, попробуйте позже.' : e.message, sv ? 'sv' : 'kod'); }
   };
-  btn.onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
-  inp.focus();
+  btn.onclick = go;
+  app.querySelectorAll('input').forEach((x) => { x.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
+  const f = app.querySelector('input'); if (f) f.focus();
 }
-let backTo = null;
+let backTo = null, SV = '', SVT = [];
 function goBack() { if (backTo) { const f = backTo; backTo = null; f(); } else if (view === 'scanzone') drawScan(); else if (view === 'debttp') drawDebt(); else home(); }
 function back(on) {
   if (inTg) on ? tg.BackButton.show() : tg.BackButton.hide();
@@ -428,12 +440,12 @@ async function home(force) {
   view = 'home'; back(false);
   if (!sections || force === true) {
     loading('Загрузка…');
-    try { sections = (await api('me')).sections || []; } catch (e) { fail(e); return; }
+    try { const me = await api('me'); sections = me.sections || []; SV = me.sv || ''; SVT = me.sv_tps || []; } catch (e) { fail(e); return; }
   }
   const isMgr = sections.includes('nazorat');
   const now = new Date(), h = now.getHours();
   const name = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : '') || LS.get('df_name');
-  const hi = (h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер') + (name ? ', ' + name : '') + '!';
+  const hi = SV ? `Супервайзер · ${SV}` : (h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер') + (name ? ', ' + name : '') + '!';
   const hero = $(`<div class="hero">
     <div class="hrow"><div style="display:flex;align-items:center;gap:10px;min-width:0"><div class="logo">DF</div>
       <div style="min-width:0"><div class="dt">${WD_RU[now.getDay()]}, ${now.getDate()} ${MONTHS_RU[now.getMonth()]}</div><div class="hi">${esc(hi)}</div></div></div>
@@ -452,8 +464,8 @@ async function home(force) {
   app.replaceChildren(hero); hideSplash();
   if (isMgr) {
     const qa = $('<div class="qa"></div>');
-    [['ctrl', 'Контроль', () => mgr('today')], ['map', 'Маршрут', routeView], ['kons', 'Конструктор', konsView], ['ai', 'AI', () => aiView()]].forEach(([ic, t, f], i) => {
-      const b = $(`<button class="${i === 3 ? 'pr' : ''}"><i>${IC2[ic]}</i>${t}</button>`); b.onclick = f; qa.appendChild(b);
+    [['ctrl', 'Контроль', () => mgr('today')], ['map', 'Маршрут', routeView], ['kons', 'Конструктор', konsView], SV ? ['orders', 'Заказы', () => ordersView()] : ['ai', 'AI', () => aiView()]].forEach(([ic, t, f], i) => {
+      const b = $(`<button class="${i === 3 ? 'pr' : ''}"><i>${IC2[ic] || IC[ic]}</i>${t}</button>`); b.onclick = f; qa.appendChild(b);
     });
     app.appendChild(qa);
   }
@@ -509,7 +521,7 @@ async function home(force) {
   }
 }
 function aibar() {
-  if (!sections || !sections.includes('nazorat')) return;
+  if (!sections || !sections.includes('nazorat') || SV) return;
   document.body.classList.add('withai');
   const bar = $(`<div class="aibar"><svg class="sp" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6 4.7 1.8-4.7 1.8L12 16l-1.8-4.8-4.7-1.8 4.7-1.8z"/></svg>
     <input placeholder="Спросите AI или скажите голосом" aria-label="Вопрос AI"><button class="m" aria-label="Голос">${IC2.mic}</button></div>`);
@@ -976,7 +988,7 @@ function drawKons(msg) {
   chips(Object.entries(KL).map(([k, t]) => [k, K.group_by.includes(k) ? `${t}<sup>${K.group_by.indexOf(k) + 1}</sup>` : t]),
     (k) => K.group_by.includes(k), (k) => { K.group_by = K.group_by.includes(k) ? K.group_by.filter((x) => x !== k) : K.group_by.concat(k); if (!K.group_by.length) K.group_by = ['tp']; });
   sec('ТП');
-  chips([['*', 'Все']].concat(KTP.map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !K.tp.length : K.tp.includes(k)),
+  chips([['*', 'Все']].concat((SV ? SVT : KTP).map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !K.tp.length : K.tp.includes(k)),
     (k) => { if (k === '*') K.tp = []; else K.tp = K.tp.includes(k) ? K.tp.filter((x) => x !== k) : K.tp.concat(k); });
   sec('Фильтр');
   const f = $(`<div class="kgrid"><input class="kin" placeholder="Бренд (Family…)" value="${esc(K.brend)}"><input class="kin" placeholder="Товар (0,5…)" value="${esc(K.tovar)}"></div>`);
@@ -1093,7 +1105,7 @@ function drawOrders() {
     sec('Статус');
     chips(OST.map(([k, t]) => [k, t]), (k) => O.status.includes(k), (k) => { O.status = O.status.includes(k) ? O.status.filter((x) => x !== k) : O.status.concat(k); if (!O.status.length) O.status = [k]; });
     sec('Рабочая зона');
-    chips([['*', 'Все']].concat(KTP.map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !O.tp.length : O.tp.includes(k)),
+    chips([['*', 'Все']].concat((SV ? SVT : KTP).map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !O.tp.length : O.tp.includes(k)),
       (k) => { if (k === '*') O.tp = []; else O.tp = O.tp.includes(k) ? O.tp.filter((x) => x !== k) : O.tp.concat(k); });
     if (d.opts.pay.length || d.opts.exp.length) {
       sec('Тип оплаты · Экспедитор');
@@ -1116,7 +1128,7 @@ function drawOrders() {
   tabbar();
 }
 let Osel = new Set();
-const isNew = (r) => ostOf(r.st, r.stn)[0] === 'B#N' && r.ed !== 'N';
+const isNew = (r) => !SV && ostOf(r.st, r.stn)[0] === 'B#N' && r.ed !== 'N';
 function drawOrdersList() {
   const box = document.getElementById('olist'); if (!box) return;
   const d = Ores.data, q = O.q.trim().toLowerCase();
@@ -1214,7 +1226,7 @@ async function nakView(id) {
   app.replaceChildren(header('Накладная', `${n.client} · № ${n.num || n.id}`, () => nakView(id)));
   const tools = $(`<div class="nbtn" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
     <button class="act sh" style="border:0;display:block;width:100%">📤 Поделиться (Telegram и др.)</button>
-    <button class="act tgs" style="border:0;display:block;width:100%;background:#229ED9">✈️ Отправить мне в Telegram</button>
+    ${SV ? '' : '<button class="act tgs" style="border:0;display:block;width:100%;background:#229ED9">✈️ Отправить мне в Telegram</button>'}
     <div class="note nmsg" style="margin:0"></div></div>`);
   const msg = tools.querySelector('.nmsg');
   const fname = `Накладная_${(n.num || n.id)}.png`;
@@ -1233,7 +1245,7 @@ async function nakView(id) {
     catch (e) { msg.textContent = '⚠️ ' + e.message; }
     b.disabled = false;
   };
-  tools.querySelector('.tgs').onclick = async (ev) => {
+  if (tools.querySelector('.tgs')) tools.querySelector('.tgs').onclick = async (ev) => {
     const b = ev.currentTarget; b.disabled = true; msg.textContent = '⏳ Отправляю…';
     try { await api('nak_send?id=' + encodeURIComponent(id)); msg.textContent = '✅ Отправлено вам в чат с ботом @Drinks_Hisobot_bot — нажмите «Переслать» и выберите человека.'; }
     catch (e) { msg.textContent = '⚠️ ' + e.message; }
@@ -1258,7 +1270,7 @@ function drawer() {
   document.querySelectorAll('.drw-bg').forEach((x) => x.remove());
   const S = sections || [], M = S.includes('nazorat');
   const groups = [
-    ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && ['AI помощник', () => aiView()]]],
+    ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()]]],
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
                  M && ['Маршрут', () => routeView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
     ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Акт сверки', () => aktView()]]],
@@ -1369,8 +1381,8 @@ function drawAktResult() {
   const q = encodeURIComponent(JSON.stringify({ id: A.id, name: A.name, from: A.from, to: A.to, pay: A.pay }));
   const tools = $(`<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
     <button class="act sh" style="border:0;display:block;width:100%">📤 Поделиться (Telegram и др.)</button>
-    <button class="act tgs" style="border:0;display:block;width:100%;background:#229ED9">✈️ Отправить мне в Telegram</button>
-    <button class="act xl" style="border:0;display:block;width:100%;background:#E5E7EB;color:#111">📊 Excel из Smartup — в Telegram</button>
+    ${SV ? '' : `<button class="act tgs" style="border:0;display:block;width:100%;background:#229ED9">✈️ Отправить мне в Telegram</button>
+    <button class="act xl" style="border:0;display:block;width:100%;background:#E5E7EB;color:#111">📊 Excel из Smartup — в Telegram</button>`}
     <div class="note akm" style="margin:0"></div></div>`);
   const msg = tools.querySelector('.akm');
   let shareFile = null;
@@ -1387,8 +1399,8 @@ function drawAktResult() {
     } else if (!shareFile) { msg.textContent = '⏳ Картинка ещё готовится, нажмите через пару секунд…'; return; }
     send('akt_imgsend', '✅ «Поделиться» здесь недоступно — акт отправлен вам в чат с ботом, перешлите его нужному человеку.');
   };
-  tools.querySelector('.tgs').onclick = () => send('akt_imgsend', '✅ Акт отправлен вам в чат с ботом @Drinks_Hisobot_bot — нажмите «Переслать».');
-  tools.querySelector('.xl').onclick = () => send('akt_send', '✅ Excel из Smartup отправлен вам в чат с ботом.');
+  if (!SV) tools.querySelector('.tgs').onclick = () => send('akt_imgsend', '✅ Акт отправлен вам в чат с ботом @Drinks_Hisobot_bot — нажмите «Переслать».');
+  if (!SV) tools.querySelector('.xl').onclick = () => send('akt_send', '✅ Excel из Smartup отправлен вам в чат с ботом.');
   box.appendChild(tools);
   let rows = `<tr class="ns"><td colspan="4" style="text-align:left"><b>Остаток на начало периода</b></td><td class="r"><b>${fmt(a.start)}</b></td></tr>`;
   a.lines.forEach((l) => {
