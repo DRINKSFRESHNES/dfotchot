@@ -318,6 +318,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
+const APP_VER = '20261204-2250';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1562,6 +1563,12 @@ function drawRouteTp(zone) {
 (async () => {
   await resolveBase();
   if (!inTg && 'serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!inTg && /github\.io$/.test(location.hostname)) {               // yangi versiya chiqqan bo'lsa — telefon keshidagi eskisini emas, yangisini ochadi
+    fetch('index.html?nc=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
+      const m = t.match(/APP_VER = '([^']+)'/);
+      if (m && m[1] !== APP_VER && !location.search.includes('v=' + m[1])) location.replace('./?v=' + m[1]);
+    }).catch(() => {});
+  }
   if (!inTg && !LS.get('df_token')) showLogin(); else home();
 })();
 </script>
