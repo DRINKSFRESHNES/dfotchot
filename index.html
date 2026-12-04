@@ -320,7 +320,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261204-2315';
+const APP_VER = '20261204-2335';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -681,6 +681,16 @@ function drawMissing() {
 // ---------------------------------------------------------------- 👔 Контроль ТП (менеджер)
 let mgrTab = 'today';
 const pctCls = (p) => p >= 80 ? 'ok' : p >= 50 ? 'warn' : 'bad';
+function zoneRank(z) {
+  const t = String(z || '').toUpperCase().trim(), m = t.match(/^TP\s*(\d+)$/);
+  if (m) return [0, +m[1], ''];
+  if (t.includes('EDU')) return [1, +(t.match(/\d+/) || [0])[0], t];
+  if (t.includes('CHIRCHIQ')) return [3, 0, t];
+  if (t.includes('OPT')) return [2, 0, t];
+  if (t.startsWith('TP')) return [4, 0, t];
+  return [5, 0, t];
+}
+function zoneCmp(a, b) { const x = zoneRank(a), y = zoneRank(b); return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]); }
 const ST = {ok: ['✅', 'Визит + заказ'], fast: ['⚡', 'Быстрый заказ (вне визита)'], order: ['⚡', 'Заказ без визита'], visit: ['👁', 'Визит без заказа'],
             miss: ['❌', 'Не посещён'], wait: ['⏳', 'Ещё не посещён']};
 const IC = {
@@ -755,7 +765,7 @@ function drawToday() {
   app.appendChild($(`<div class="card"><div class="big"><div class="n">${fmt(S('amount'))}</div><div class="s">сум продано</div></div>
     <div class="kv"><div>Заказов</div><div>${fmt(S('orders'))}</div><div>Визиты по плану</div><div class="${pctCls(p)}">${vis} из ${plan} · ${p}%</div>
     <div>Внеплановые визиты</div><div>${S('extra')}</div><div>Быстрые заказы</div><div class="${S('fast') ? 'bad' : ''}">${S('fast')}</div></div></div>`));
-  zs.slice().sort((a, b) => b.amount - a.amount).forEach((z) => {
+  zs.slice().sort((a, b) => zoneCmp(a.zone, b.zone)).forEach((z) => {
     const k = pctCls(z.pct);
     const el = $(`<div class="row"><div class="h"><div style="min-width:0"><div class="t">${esc(z.zone)}</div><div class="a">${z.first ? z.first + ' – ' + z.last : 'визитов ещё нет'}${z.fast ? ' · <span class="bad">⚡ ' + z.fast + '</span>' : ''}</div></div><div class="p" style="font-size:17px">${fmt(z.amount)}</div></div>
       <div class="bar"><i style="width:${Math.min(z.pct, 100)}%;background:${col(k)}"></i></div>
@@ -771,6 +781,10 @@ function drawTodayTp(zone) {
   if (!z) return drawToday();
   view = 'mgr2'; backTo = drawToday;
   app.replaceChildren(header(z.zone, `сегодня: ${fmt(z.amount)} сум · визит ${z.visited}/${z.plan}`));
+  const seg = $(`<div class="seg"><button data-m="list">Список</button><button data-m="map">Карта</button></div>`);
+  seg.querySelectorAll('button').forEach((b) => { if (b.dataset.m === (TMODE || 'list')) b.classList.add('on'); b.onclick = () => { TMODE = b.dataset.m; drawTodayTp(zone); }; });
+  app.appendChild(seg);
+  if (TMODE === 'map') { todayTpMap(z); tabbar(); return; }
   const card = $('<div class="card"></div>');
   z.clients.forEach((c) => {
     const [ic, tx] = ST[c.state] || ['•', c.state];
@@ -781,6 +795,44 @@ function drawTodayTp(zone) {
   app.appendChild(card);
   app.appendChild($(`<div class="leg"><span>✅ визит+заказ</span><span>👁 без заказа</span><span>⚡ быстрый</span><span>❌ не был</span></div>`));
   tabbar();
+}
+let TMODE = 'list';
+const SCOL = (st) => (st === 'ok' || st === 'fast' || st === 'order' ? '#16A34A' : st === 'visit' ? '#F59E0B' : '#DC2626');
+async function todayTpMap(z) {
+  const iso = todayIso(), key = 'route_' + iso;
+  const legend = $(`<div class="tpl"><button><i style="background:#16A34A"></i>Визит + заказ</button><button><i style="background:#F59E0B"></i>Визит без заказа</button><button><i style="background:#DC2626"></i>Ещё не был</button></div>`);
+  const wrapM = $('<div style="position:relative"><div id="map"></div><button class="btn fs" style="position:absolute;right:10px;top:10px;z-index:500">⛶</button></div>');
+  app.appendChild(legend); app.appendChild(wrapM);
+  const box = wrapM.querySelector('#map');
+  wrapM.querySelector('.fs').onclick = () => { wrapM.classList.toggle('full'); document.body.classList.toggle('mapfull'); setTimeout(() => { if (rmap) rmap.invalidateSize(); }, 80); };
+  if (!state[key]) {
+    box.replaceChildren($('<div class="msg"><div class="spin"></div>Загружаю координаты клиентов…</div>'));
+    try { state[key] = await api('route?day=' + iso); } catch (e) { box.replaceChildren($(`<div class="msg">${esc(e.message)}</div>`)); return; }
+    if (view !== 'mgr2' || TMODE !== 'map') return;
+    box.replaceChildren();
+  }
+  if (!window.L) { box.replaceWith($('<div class="msg">Карта не загрузилась — проверьте интернет</div>')); return; }
+  const rz = state[key].data.zones.find((x) => x.zone === z.zone);
+  const byPid = {}; (rz ? rz.clients : []).forEach((c) => { byPid[c.pid] = c; });
+  if (rmap) { try { rmap.remove(); } catch (e) {} rmap = null; }
+  rmap = L.map(box, { preferCanvas: true, zoomControl: true, tap: false }).setView([41.33, 69.3], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(rmap);
+  const canvas = L.canvas({ padding: 0.3, tolerance: 8 });
+  const pts = [];
+  let nolatlng = 0;
+  z.clients.forEach((c) => {
+    const g = byPid[c.pid];
+    if (!g || !g.lat || !g.lng) { nolatlng++; return; }
+    const col = SCOL(c.state);
+    const m = L.circleMarker([g.lat, g.lng], { renderer: canvas, radius: 9, color: '#fff', weight: 2, fillColor: col, fillOpacity: 0.95 }).addTo(rmap);
+    const pop = $(`<div><b>${esc(c.name)}</b><br>${esc((ST[c.state] || ['', c.state])[1])}${c.time ? ' · ' + c.time : ''}${c.amount ? '<br>Заказ: <b>' + fmt(c.amount) + '</b>' : ''}${c.debt ? '<br><span style="color:#B91C1C">Долг: ' + fmt(c.debt) + '</span>' : ''}<br>${esc(g.region || '')}<br><a href="#" class="pbtn">Карточка клиента</a></div>`);
+    pop.querySelector('a').onclick = (e) => { e.preventDefault(); drawClient(c.pid, () => drawTodayTp(z.zone)); };
+    m.bindPopup(pop);
+    pts.push([g.lat, g.lng]);
+  });
+  setTimeout(() => { rmap.invalidateSize(); const f = cleanPts(pts); if (f.length) rmap.fitBounds(f, { padding: [30, 30], maxZoom: 16 }); }, 60);
+  const cnt = (f) => z.clients.filter((c) => f(c.state)).length;
+  app.insertBefore($(`<div class="note" style="margin:0 0 8px">🟢 ${cnt((s) => ['ok', 'fast', 'order'].includes(s))} · 🟡 ${cnt((s) => s === 'visit')} · 🔴 ${cnt((s) => s === 'wait' || s === 'miss')}${nolatlng ? ` · без локации: ${nolatlng}` : ''}</div>`), legend);
 }
 function drawClientsTp() {
   const it = state.clients, d = it.data;
@@ -958,6 +1010,7 @@ function drawKonsResult() {
     <div class="kv"><div>Период</div><div>${d.from === d.to ? d.from : d.from + ' – ' + d.to}</div><div>Количество, шт</div><div>${fmt(d.total_q)}</div>
     <div>Строк</div><div>${d.count}</div><div>Статус</div><div>${st}</div>${fl ? `<div>Фильтр</div><div>${esc(fl)}</div>` : ''}</div></div>`));
   let rows = d.rows.slice();
+  if (Ksort.c < 0 && g[0] === 'tp') rows.sort((a, b) => zoneCmp(a.k[0], b.k[0]) || b.s - a.s);
   if (Ksort.c >= 0) rows.sort((a, b) => { const x = Ksort.c < g.length ? a.k[Ksort.c] : Ksort.c === g.length ? a.s : a.q, y = Ksort.c < g.length ? b.k[Ksort.c] : Ksort.c === g.length ? b.s : b.q;
     return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'ru')) * Ksort.d; });
   const head = g.map((k, i) => `<th class="srt${i === 0 ? ' sk' : ''}" data-c="${i}">${KL[k]}</th>`).join('') + `<th class="srt" data-c="${g.length}">Сумма</th><th class="srt" data-c="${g.length + 1}">Шт</th><th>%</th>`;
@@ -1535,8 +1588,10 @@ function drawRouteMap(d, zs, colors) {
     pts.forEach((x) => {
       const done = VISITED.has(x.state), miss = x.state === 'miss';
       if (one && (d.today || d.past) && done && x.time) { all.push([x.lat, x.lng]); return; }   // raqamli belgi bilan chizilgan
-      const m = L.circleMarker([x.lat, x.lng], { renderer: canvas, radius: one ? 8 : (x.planned ? 6 : 4), color: miss ? '#e5484d' : c, weight: miss ? 3 : 2,
-        fillColor: done ? c : '#fff', fillOpacity: done ? .95 : .9 }).addTo(rmap);
+      const m = one && (d.today || d.past)
+        ? L.circleMarker([x.lat, x.lng], { renderer: canvas, radius: 9, color: '#fff', weight: 2, fillColor: SCOL(x.state), fillOpacity: .95 }).addTo(rmap)
+        : L.circleMarker([x.lat, x.lng], { renderer: canvas, radius: one ? 8 : (x.planned ? 6 : 4), color: miss ? '#e5484d' : c, weight: miss ? 3 : 2,
+          fillColor: done ? c : '#fff', fillOpacity: done ? .95 : .9 }).addTo(rmap);
       m.bindPopup(() => popup(x, z));
       all.push([x.lat, x.lng]);
     });
