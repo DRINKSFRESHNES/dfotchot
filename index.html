@@ -351,7 +351,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1435';
+const APP_VER = '20261205-1440';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1345,12 +1345,12 @@ function drawCatalog() {
         ${g.img.map((im) => `<img src="${im}" alt="" loading="lazy" style="display:block;width:100%;max-height:260px;object-fit:contain;background:#fff">`).join('')}
         <table class="ctab"><thead><tr><th style="text-align:left">Товар</th><th>Розница</th><th>ОПТ</th><th>Рек. полка</th></tr></thead><tbody></tbody></table></div>`);
       const tb = card.querySelector('tbody');
-      its.forEach((r) => {
+      tb.innerHTML = its.map((r) => {
         const k = C2.unit === 'bl' ? r.box : 1, rec = g.rec[volOf(r.name)];
         const short = r.name.replace(new RegExp('^' + g.t.split(' ')[0], 'i'), '').replace(/^\s*(ЖБ\s*)?/i, '').trim() || r.name;
-        tb.appendChild($(`<tr><td>${esc(short)}${r.avail != null && r.avail <= 0 ? ' <span style="color:#DC2626;font-size:11px">нет на складе</span>' : ''}<div style="color:#94A3B8;font-size:11px">в блоке ${r.box} шт</div></td>
-          <td class="num" style="color:#C2410C;font-weight:800">${f(r.rozn * k)}</td><td class="num" style="font-weight:700">${f(r.opt && r.opt * k)}</td><td class="num" style="color:#64748B">${f(rec && rec * k)}</td></tr>`));
-      });
+        return `<tr><td>${esc(short)}${r.avail != null && r.avail <= 0 ? ' <span style="color:#DC2626;font-size:11px">нет на складе</span>' : ''}<div style="color:#94A3B8;font-size:11px">в блоке ${r.box} шт</div></td>
+          <td class="num" style="color:#C2410C;font-weight:800">${f(r.rozn * k)}</td><td class="num" style="font-weight:700">${f(r.opt && r.opt * k)}</td><td class="num" style="color:#64748B">${f(rec && rec * k)}</td></tr>`;
+      }).join('');           // <tr> ni $() orqali yaratib bo'lmaydi (div ichida brauzer tashlab yuboradi)
       wrap.appendChild(card);
     });
     if (!wrap.children.length) wrap.appendChild($('<div class="msg">Ничего не найдено</div>'));
