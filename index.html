@@ -286,6 +286,7 @@ body.mapfull .tabbar{display:none}
 .gnum.far{background:#DC2626}.gnum.last{background:#16A34A;width:24px;height:24px}
 .gtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
 .gtiles div{background:var(--card);border-radius:14px;padding:8px 6px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.gtiles div{cursor:pointer;border:2px solid transparent}.gtiles div.on{border-color:#1D4ED8;background:#EEF2FF}
 .gtiles b{display:block;font-size:20px}.gtiles span{font-size:11px;color:var(--muted,#64748B)}
 .grow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid rgba(0,0,0,.06)}
 .grow .dt{width:12px;height:12px;border-radius:50%;flex:none}
@@ -339,7 +340,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1045';
+const APP_VER = '20261205-1115';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1302,7 +1303,8 @@ async function nakView(id) {
 }
 
 // ---------------------------------------------------------------- 📍 GPS мониторинг ТП (GPS телефона ТП при визитах из Smartup)
-const G = { sel: null, timer: null };
+const G = { sel: null, timer: null, st: null };
+const GGRP = { on: ['on'], idle: ['idle'], off: ['off', 'nogps'], none: ['none'] };
 const GCOL = { on: '#16A34A', idle: '#F59E0B', off: '#DC2626', nogps: '#DC2626', none: '#94A3B8' };
 const GTXT = { on: 'на связи', idle: 'нет сигнала 15–60 мин', off: 'нет сигнала больше часа', nogps: 'нет связи (GPS выключен)', none: 'не вышел на работу' };
 const bat = (b) => b == null ? '' : `${b <= 20 ? '🪫' : '🔋'}${b}%`;
@@ -1312,7 +1314,7 @@ function gpsView() { view = 'gps'; back(true); backTo = null; loadGps(false); }
 async function loadGps(force, quiet) {
   if (!state.gps || force) {
     if (!quiet) loading('Получаю GPS ТП из Smartup…');
-    try { state.gps = await api('gps', force); } catch (e) { if (!quiet) fail(e); return; }
+    try { state.gps = await api('gps', force); } catch (e) { if (!quiet) fail(e); else document.querySelectorAll('.spinning').forEach((x) => x.classList.remove('spinning')); return; }
   }
   if (view === 'gps') drawGps();
   clearTimeout(G.timer);
@@ -1321,20 +1323,29 @@ async function loadGps(force, quiet) {
 function drawGps() {
   view = 'gps'; document.body.classList.remove('mapfull');
   const it = state.gps, d = it.data;
-  app.replaceChildren(header('GPS мониторинг', `сегодня ${d.day} · данные на ${d.at} · обновляется каждую минуту`, () => loadGps(true)));
+  app.replaceChildren(header('GPS мониторинг', `сегодня ${d.day} · данные на ${d.at} · обновляется каждую минуту`, () => loadGps(true, true)));
   app.appendChild(chipsBar(drawGps, new Set(d.zones.map((z) => z.team))));
-  const zs = d.zones.filter((z) => team === 'Все' || z.team === team);
+  const zt = d.zones.filter((z) => team === 'Все' || z.team === team);
+  const zs = G.st ? zt.filter((z) => GGRP[G.st].includes(z.status)) : zt;
   if (G.sel && !zs.some((z) => z.zone === G.sel)) G.sel = null;
-  const c = (st) => zs.filter((z) => z.status === st).length;
+  const c = (st) => zt.filter((z) => z.status === st).length;
   const far = zs.reduce((a, z) => a + z.far, 0);
-  app.appendChild($(`<div class="gtiles"><div><b style="color:${GCOL.on}">${c('on')}</b><span>на связи</span></div><div><b style="color:${GCOL.idle}">${c('idle')}</b><span>нет сигнала 15–60 мин</span></div>
-    <div><b style="color:${GCOL.off}">${c('off') + c('nogps')}</b><span>нет связи</span></div><div><b style="color:${GCOL.none}">${c('none')}</b><span>не вышел</span></div></div>`));
+  const tiles = $(`<div class="gtiles"><div data-st="on"><b style="color:${GCOL.on}">${c('on')}</b><span>на связи</span></div><div data-st="idle"><b style="color:${GCOL.idle}">${c('idle')}</b><span>нет сигнала 15–60 мин</span></div>
+    <div data-st="off"><b style="color:${GCOL.off}">${c('off') + c('nogps')}</b><span>нет связи</span></div><div data-st="none"><b style="color:${GCOL.none}">${c('none')}</b><span>не вышел</span></div></div>`);
+  tiles.querySelectorAll('[data-st]').forEach((t) => {
+    if (G.st === t.dataset.st) t.classList.add('on');
+    t.onclick = () => { G.st = G.st === t.dataset.st ? null : t.dataset.st; G.sel = null; G.lastSel = undefined; drawGps();
+      setTimeout(() => { const l = document.querySelector('.glist'); if (G.st && l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); };
+  });
+  app.appendChild(tiles);
+  if (G.st) app.appendChild($(`<div class="note" style="margin:-2px 0 8px"><b>${({ on: 'На связи', idle: 'Нет сигнала 15–60 мин', off: 'Нет связи', none: 'Не вышли на работу' })[G.st]}: ${zs.length} ТП</b> — ${zs.map((z) => esc(gshort(z.zone))).join(', ') || 'нет'} · <a href="#" class="gclr">показать всех</a></div>`))
+    .querySelector('.gclr').onclick = (e) => { e.preventDefault(); G.st = null; drawGps(); };
   if (far) app.appendChild($(`<div class="note" style="margin:-2px 0 8px;color:#B91C1C;font-weight:600">⚠ ${far} визит(ов) открыто дальше 300 м от клиента</div>`));
   const wrapM = $('<div style="position:relative"><div id="map"></div><button class="btn fs" style="position:absolute;right:10px;top:10px;z-index:500">⛶</button>' +
     '<button class="btn gall" style="position:absolute;left:54px;top:10px;z-index:500;display:none">← Все ТП</button></div>');
   app.appendChild(wrapM);
   wrapM.querySelector('.fs').onclick = () => { wrapM.classList.toggle('full'); document.body.classList.toggle('mapfull'); setTimeout(() => { if (rmap) rmap.invalidateSize(); }, 80); };
-  const list = $('<div class="card" style="padding:0"></div>');
+  const list = $('<div class="card glist" style="padding:0;scroll-margin-top:10px"></div>');
   app.appendChild(list);
   app.appendChild($('<div class="note">Положение ТП — живой GPS телефона из Smartup (как «Отслеживание мобильных представителей»), 🔋 — заряд телефона. Нажмите на ТП — покажется его трек за день и визиты по порядку. Красный номер — визит открыт дальше 300 м от клиента. Фиолетовые — супервайзеры. Обновляется каждую минуту.</div>'));
   tabbar();
