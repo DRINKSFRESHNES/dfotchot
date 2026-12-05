@@ -25,7 +25,7 @@
 @keyframes spl{to{left:100%}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'">
 <style>
 :root{
@@ -277,6 +277,15 @@ body.withai .wrap{padding-bottom:180px}
 .full .fs{top:calc(12px + env(safe-area-inset-top))!important}
 body.mapfull .tabbar{display:none}
 #map{touch-action:none}
+.brand{text-align:center;margin:34px 0 18px;user-select:none}
+.brand .bl{font-family:Unbounded,Inter,sans-serif;font-weight:800;font-size:68px;line-height:1;letter-spacing:-2px;
+  background:linear-gradient(110deg,#1D4ED8 0%,#3B82F6 30%,#06B6D4 50%,#3B82F6 70%,#1D4ED8 100%);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:bshine 6s ease-in-out infinite;filter:drop-shadow(0 6px 14px rgba(37,99,235,.25))}
+.brand .bt{font-family:Unbounded,Inter,sans-serif;font-weight:600;font-size:26px;color:#0F1B3D;letter-spacing:3px;margin-top:6px}
+.brand .bs{display:inline-flex;align-items:center;gap:10px;margin-top:10px;font-size:11px;font-weight:700;letter-spacing:4px;color:#64748B;text-transform:uppercase}
+.brand .bs:before,.brand .bs:after{content:"";width:28px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#22C55E)}
+.brand .bs:after{background:linear-gradient(90deg,#22C55E,transparent)}
+@keyframes bshine{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 .gpin{transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
 .gpin b{background:#fff;border:2.5px solid;border-radius:12px;font-weight:800;font-size:12px;padding:2px 7px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);color:#0F1B3D}
 .gpin i{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid;margin-top:-1px}
@@ -340,7 +349,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1300';
+const APP_VER = '20261205-1305';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -490,6 +499,7 @@ async function home(force) {
     app.appendChild(qa);
   }
   const debtCard = sections.includes('debt') ? { querySelector: () => ({}) } : null;   // Отчёты — endi faqat «Разделы» menyusida
+  app.appendChild($('<div class="brand"><div class="bl">DF</div><div class="bt">Ташкент</div><div class="bs">Drinks Freshness</div></div>'));
   const standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   if (!inTg && !standalone) app.appendChild($(`<div class="card hint">📲 <b>Установить как приложение:</b><br>iPhone — Safari → кнопка «Поделиться» → «На экран Домой».<br>Android — Chrome → ⋮ → «Установить приложение».</div>`));
   if (!inTg) app.appendChild($('<div class="note"><a href="#" class="out">Выйти</a></div>')).querySelector('.out').onclick = (e) => { e.preventDefault(); LS.set('df_token', ''); showLogin(); };
