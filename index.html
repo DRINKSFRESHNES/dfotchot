@@ -339,7 +339,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-0840';
+const APP_VER = '20261205-1010';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1303,8 +1303,9 @@ async function nakView(id) {
 
 // ---------------------------------------------------------------- 📍 GPS мониторинг ТП (GPS телефона ТП при визитах из Smartup)
 const G = { sel: null, timer: null };
-const GCOL = { on: '#16A34A', idle: '#F59E0B', off: '#DC2626', none: '#94A3B8' };
-const GTXT = { on: 'в работе', idle: 'пауза 30–60 мин', off: 'нет активности > 1 ч', none: 'сегодня визитов нет' };
+const GCOL = { on: '#16A34A', idle: '#F59E0B', off: '#DC2626', nogps: '#DC2626', none: '#94A3B8' };
+const GTXT = { on: 'на связи', idle: 'нет сигнала 15–60 мин', off: 'нет сигнала больше часа', nogps: 'нет связи (GPS выключен)', none: 'не вышел на работу' };
+const bat = (b) => b == null ? '' : `${b <= 20 ? '🪫' : '🔋'}${b}%`;
 const gshort = (z) => z.replace(/^TP\s*/i, '');
 const ago = (m) => m == null ? '' : m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин назад';
 function gpsView() { view = 'gps'; back(true); backTo = null; loadGps(false); }
@@ -1315,25 +1316,27 @@ async function loadGps(force, quiet) {
   }
   if (view === 'gps') drawGps();
   clearTimeout(G.timer);
-  G.timer = setTimeout(() => { if (view === 'gps' && !document.hidden) loadGps(true, true); }, 120000);
+  G.timer = setTimeout(() => { if (view === 'gps' && !document.hidden) { delete state.gps; loadGps(false, true); } }, 60000);
 }
 function drawGps() {
   view = 'gps'; document.body.classList.remove('mapfull');
   const it = state.gps, d = it.data;
-  app.replaceChildren(header('GPS мониторинг', `сегодня ${d.day} · данные на ${d.at} · авто-обновление 2 мин`, () => loadGps(true)));
+  app.replaceChildren(header('GPS мониторинг', `сегодня ${d.day} · данные на ${d.at} · обновляется каждую минуту`, () => loadGps(true)));
   app.appendChild(chipsBar(drawGps, new Set(d.zones.map((z) => z.team))));
   const zs = d.zones.filter((z) => team === 'Все' || z.team === team);
   if (G.sel && !zs.some((z) => z.zone === G.sel)) G.sel = null;
   const c = (st) => zs.filter((z) => z.status === st).length;
-  app.appendChild($(`<div class="gtiles"><div><b style="color:${GCOL.on}">${c('on')}</b><span>в работе</span></div><div><b style="color:${GCOL.idle}">${c('idle')}</b><span>пауза</span></div>
-    <div><b style="color:${GCOL.off}">${c('off') + c('none')}</b><span>нет активности</span></div><div><b style="color:#DC2626">${zs.reduce((a, z) => a + z.far, 0)}</b><span>визит не на точке</span></div></div>`));
+  const far = zs.reduce((a, z) => a + z.far, 0);
+  app.appendChild($(`<div class="gtiles"><div><b style="color:${GCOL.on}">${c('on')}</b><span>на связи</span></div><div><b style="color:${GCOL.idle}">${c('idle')}</b><span>нет сигнала 15–60 мин</span></div>
+    <div><b style="color:${GCOL.off}">${c('off') + c('nogps')}</b><span>нет связи</span></div><div><b style="color:${GCOL.none}">${c('none')}</b><span>не вышел</span></div></div>`));
+  if (far) app.appendChild($(`<div class="note" style="margin:-2px 0 8px;color:#B91C1C;font-weight:600">⚠ ${far} визит(ов) открыто дальше 300 м от клиента</div>`));
   const wrapM = $('<div style="position:relative"><div id="map"></div><button class="btn fs" style="position:absolute;right:10px;top:10px;z-index:500">⛶</button>' +
     '<button class="btn gall" style="position:absolute;left:54px;top:10px;z-index:500;display:none">← Все ТП</button></div>');
   app.appendChild(wrapM);
   wrapM.querySelector('.fs').onclick = () => { wrapM.classList.toggle('full'); document.body.classList.toggle('mapfull'); setTimeout(() => { if (rmap) rmap.invalidateSize(); }, 80); };
   const list = $('<div class="card" style="padding:0"></div>');
   app.appendChild(list);
-  app.appendChild($('<div class="note">Точка ТП — место, где телефон ТП был при начале последнего визита (GPS из Smartup). Нажмите на ТП — покажется весь его путь за день по порядку визитов. Красный номер — визит открыт дальше 300 м от клиента. Обновляется автоматически каждые 2 минуты.</div>'));
+  app.appendChild($('<div class="note">Положение ТП — живой GPS телефона из Smartup (как «Отслеживание мобильных представителей»), 🔋 — заряд телефона. Нажмите на ТП — покажется его трек за день и визиты по порядку. Красный номер — визит открыт дальше 300 м от клиента. Фиолетовые — супервайзеры. Обновляется каждую минуту.</div>'));
   tabbar();
   const draw = () => { gpsMap(wrapM, zs); gpsList(list, zs, draw); };
   draw();
@@ -1341,9 +1344,11 @@ function drawGps() {
 function gpsList(list, zs, redraw) {
   list.replaceChildren();
   zs.forEach((z) => {
-    const sub = z.open ? `🟢 сейчас у клиента: ${esc(z.now_client)}` : z.n ? `последний визит ${z.last} · ${esc(z.pts[z.pts.length - 1].client)}` : GTXT.none;
+    const sub = z.open ? `🟢 сейчас у клиента: ${esc(z.now_client)}` : z.n ? `последний визит ${z.last} · ${esc(z.pts[z.pts.length - 1].client)}` : 'визитов сегодня нет';
+    const sig = z.tracked ? (z.gps_time ? `сигнал ${z.gps_time}${z.ago != null ? ' · ' + ago(z.ago) : ''}` : GTXT[z.status]) : (z.idle != null && !z.open ? ago(z.idle) : z.open ? 'на визите' : '');
     const el = $(`<div class="grow${G.sel === z.zone ? ' sel' : ''}"><span class="dt" style="background:${GCOL[z.status]}"></span>
-      <div class="gm"><b>${esc(z.zone)}</b> <span style="font-size:12px;color:${GCOL[z.status]};font-weight:700">${z.idle != null && !z.open ? ago(z.idle) : z.open ? 'на визите' : ''}</span><div>${sub}</div></div>
+      <div class="gm"><b>${esc(z.zone)}</b> <span style="font-size:12px;color:${GCOL[z.status]};font-weight:700">${sig}</span> ${bat(z.battery) ? `<span style="font-size:12px">${bat(z.battery)}</span>` : ''}
+      ${z.agent ? `<div>👤 ${esc(z.agent)}${z.phone ? ` · <a href="tel:+${esc(String(z.phone).replace(/\D/g, ''))}" onclick="event.stopPropagation()">📞</a>` : ''}</div>` : ''}<div>${sub}</div></div>
       <div class="gr"><b>${z.n}</b> виз. · ${String(z.km).replace('.', ',')} км${z.far ? `<br><span style="color:#DC2626;font-weight:700">⚠ ${z.far} не на точке</span>` : z.first ? `<br>${z.first}–${z.last}` : ''}</div></div>`);
     el.onclick = () => { G.sel = G.sel === z.zone ? null : z.zone; redraw(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     list.appendChild(el);
@@ -1370,8 +1375,17 @@ function gpsMap(wrapM, zs) {
   all.onclick = () => { G.sel = null; drawGps(); };
   const pts = [];
   if (one) {
-    const line = one.pts.filter((p) => p.lat).map((p) => [p.lat, p.lng]);
+    const tr = (one.track || []).map((p) => [p[0], p[1]]);
+    const line = tr.length > 1 ? tr : one.pts.filter((p) => p.lat && !p.approx).map((p) => [p.lat, p.lng]);
     if (line.length > 1) L.polyline(line, { renderer: canvas, color: '#1D4ED8', weight: 4, opacity: 0.75 }).addTo(rmap);
+    line.forEach((p) => pts.push(p));
+    if (tr.length) {
+      const st = one.track[0], en = one.track[one.track.length - 1];
+      L.circleMarker([st[0], st[1]], { renderer: canvas, radius: 7, color: '#fff', weight: 2, fillColor: '#0F1B3D', fillOpacity: 1 }).addTo(rmap).bindPopup(`Начало трека ${st[2]}`);
+      const col = GCOL[one.status];
+      L.marker([en[0], en[1]], { icon: L.divIcon({ className: '', html: `<div class="gpin ${one.status}"><b style="border-color:${col}">${esc(gshort(one.zone))} · ${en[2]} ${bat(one.battery)}</b><i style="border-top-color:${col}"></i></div>`, iconSize: [0, 0] }), zIndexOffset: 2000 }).addTo(rmap)
+        .bindPopup(`<b>${esc(one.zone)}</b>${one.agent ? '<br>' + esc(one.agent) : ''}<br>сейчас здесь · сигнал ${esc(one.gps_time || en[2])}<br>за день ${one.km} км`);
+    }
     one.pts.forEach((p, i) => {
       if (p.clat && p.lat && p.dist > 300) L.polyline([[p.lat, p.lng], [p.clat, p.clng]], { renderer: canvas, color: '#DC2626', weight: 2, dashArray: '5 6' }).addTo(rmap);
       if (p.clat) L.circleMarker([p.clat, p.clng], { renderer: canvas, radius: 5, color: '#64748B', weight: 1.5, fillColor: '#fff', fillOpacity: 1 }).addTo(rmap)
@@ -1386,16 +1400,22 @@ function gpsMap(wrapM, zs) {
     zs.forEach((z) => {
       if (!z.lat) return;
       const col = GCOL[z.status];
-      const m = L.marker([z.lat, z.lng], { icon: L.divIcon({ className: '', html: `<div class="gpin ${z.status}"><b style="border-color:${col}">${esc(gshort(z.zone))} · ${z.here_time}${z.approx ? ' ≈' : ''}</b><i style="border-top-color:${col}"></i></div>`, iconSize: [0, 0] }), zIndexOffset: z.status === 'on' ? 1000 : 0 }).addTo(rmap);
-      const pop = $(`<div><b>${esc(z.zone)}</b> — <span style="color:${col}">${GTXT[z.status]}</span><br>${z.open ? 'сейчас у: <b>' + esc(z.now_client) + '</b>' : 'последний визит: ' + esc(z.here_client) + ' · ' + z.here_time}<br>${z.idle != null && !z.open ? ago(z.idle) + '<br>' : ''}визитов ${z.n} · ${z.km} км${z.far ? ' · <span style="color:#DC2626">не на точке ' + z.far + '</span>' : ''}<br><a href="#">Показать путь за день</a></div>`);
+      const m = L.marker([z.lat, z.lng], { icon: L.divIcon({ className: '', html: `<div class="gpin ${z.status}"><b style="border-color:${col}">${esc(gshort(z.zone))} · ${z.here_time}${z.approx ? ' ≈' : ''}${z.battery != null ? ' ' + bat(z.battery) : ''}</b><i style="border-top-color:${col}"></i></div>`, iconSize: [0, 0] }), zIndexOffset: z.status === 'on' ? 1000 : 0 }).addTo(rmap);
+      const lv = z.n ? 'последний визит: ' + esc(z.pts[z.pts.length - 1].client) + ' · ' + z.last : 'визитов сегодня нет';
+      const pop = $(`<div><b>${esc(z.zone)}</b> — <span style="color:${col}">${GTXT[z.status]}</span>${z.agent ? '<br>👤 ' + esc(z.agent) : ''}${z.live ? '<br>GPS ' + esc(z.gps_time || z.here_time) + (z.battery != null ? ' · ' + bat(z.battery) : '') : ''}<br>${z.open ? 'сейчас у: <b>' + esc(z.now_client) + '</b>' : lv}<br>${z.idle != null && !z.open ? ago(z.idle) + '<br>' : ''}визитов ${z.n} · ${z.km} км${z.far ? ' · <span style="color:#DC2626">не на точке ' + z.far + '</span>' : ''}<br><a href="#">Показать путь за день</a></div>`);
       pop.querySelector('a').onclick = (e) => { e.preventDefault(); G.sel = z.zone; drawGps(); };
       m.bindPopup(pop);
       pts.push([z.lat, z.lng]);
     });
+    (state.gps.data.svs || []).filter((v) => v.lat && (team === 'Все' || v.team === team)).forEach((v) => {
+      L.marker([v.lat, v.lng], { icon: L.divIcon({ className: '', html: `<div class="gpin"><b style="border-color:#7C3AED;color:#5B21B6">${esc(v.label)} · ${esc(v.gps_time || '')}</b><i style="border-top-color:#7C3AED"></i></div>`, iconSize: [0, 0] }), zIndexOffset: 500 }).addTo(rmap)
+        .bindPopup(`<b>${esc(v.label)}</b><br>👤 ${esc(v.name)}<br>сигнал ${esc(v.gps_time || '—')}${v.ago != null ? ' · ' + ago(v.ago) : ''} ${bat(v.battery)}<br>за день ${v.tkm} км`);
+    });
   }
   setTimeout(() => {
     rmap.invalidateSize();
-    if (keep && !one && !G.fit) { rmap.setView(keep[0], keep[1]); return; }
+    const same = G.lastSel === (G.sel || null); G.lastSel = G.sel || null;
+    if (keep && same) { rmap.setView(keep[0], keep[1]); return; }
     const f = one ? pts : cleanPts(pts);
     if (f.length) rmap.fitBounds(f, { padding: [40, 40], maxZoom: 16 });
   }, 60);
