@@ -340,7 +340,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1235';
+const APP_VER = '20261205-1300';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -489,24 +489,7 @@ async function home(force) {
     });
     app.appendChild(qa);
   }
-  app.appendChild($('<div class="sech"><h2>Отчёты</h2></div>'));
-  const rc = (ic, bg, fg, title, sub, val, f) => {
-    const el = $(`<div class="rc"><div class="ri" style="background:${bg};color:${fg}">${IC2[ic]}</div><div class="rt"><b>${title}</b><span class="sub">${sub}</span></div><div class="rv">${val}</div></div>`);
-    el.onclick = f; app.appendChild(el); return el;
-  };
-  let debtCard = null, scanCard = null;
-  if (sections.includes('debt')) debtCard = rc('card', '#FFF1E6', '#C2410C', 'Дебиторка', 'Долги клиентов по ТП', IC2.chev, () => show('debt', true));
-  if (sections.includes('scan')) {
-    const sc = state.scan && state.scan.data ? state.scan.data.agents : null;
-    const t = sc ? sc.reduce((a, r) => a + r.total, 0) : 0, d = sc ? sc.reduce((a, r) => a + r.scanned, 0) : 0, p = t ? d / t : 0;
-    scanCard = rc('fridge', '#E6F0FF', '#1D4ED8', 'Сканинг ХО', sc ? `${fmt(d)} из ${fmt(t)} ХО` : 'Сканирование холодильников', sc ? `<span class="${scanCls(p)}">${Math.round(p * 100)}%</span>` : IC2.chev, () => show('scan', true));
-    if (sc) scanCard.querySelector('.rt').appendChild($(`<div class="pbar"><i style="width:${Math.min(p * 100, 100)}%;background:${col(scanCls(p))}"></i></div>`));
-  }
-  if (isMgr) rc('box', '#FEF3C7', '#B45309', 'Остатки ТМЦ', 'Склад · поиск товара голосом', IC2.chev, () => stockView());
-  if (isMgr) rc('pin', '#E8F7EE', '#15803D', 'GPS мониторинг', 'Где сейчас ТП · путь за день · визиты не на точке', IC2.chev, () => gpsView());
-  if (isMgr) rc('akt', '#F1F5F9', '#0F1B3D', 'Акт сверки', 'Взаиморасчёты с клиентом за период', IC2.chev, () => aktView());
-  if (isMgr) rc('orders', '#EEF2FF', '#4338CA', 'Заказы', 'Все заказы: статус, дата доставки, ТП', IC2.chev, () => ordersView());
-  if (sections.includes('sales')) rc('bars', '#E8F7EE', '#15803D', 'Sales', 'План / факт продаж по ТП', IC2.chev, () => show('sales'));
+  const debtCard = sections.includes('debt') ? { querySelector: () => ({}) } : null;   // Отчёты — endi faqat «Разделы» menyusida
   const standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   if (!inTg && !standalone) app.appendChild($(`<div class="card hint">📲 <b>Установить как приложение:</b><br>iPhone — Safari → кнопка «Поделиться» → «На экран Домой».<br>Android — Chrome → ⋮ → «Установить приложение».</div>`));
   if (!inTg) app.appendChild($('<div class="note"><a href="#" class="out">Выйти</a></div>')).querySelector('.out').onclick = (e) => { e.preventDefault(); LS.set('df_token', ''); showLogin(); };
@@ -1304,6 +1287,60 @@ async function nakView(id) {
   tabbar();
 }
 
+// ---------------------------------------------------------------- 💵 Запросы об оплате (инкассатор → кассир)
+const P2 = { per: 'today', from: '', to: '', st: 'W', q: '', tp: '' };
+const PST = { W: ['Ожидание', '#DBEAFE', '#1E40AF'], C: ['Проведено', '#DCFCE7', '#166534'], L: ['Отменён', '#FEE2E2', '#991B1B'] };
+function payView() { view = 'pay'; back(true); backTo = null; if (!P2.from) [P2.from, P2.to] = kPeriod('today'); loadPay(false); }
+async function loadPay(force, quiet) {
+  if (!quiet) loading('Загружаю запросы об оплате из Smartup…');
+  try { state.pay = await api('payreq?from=' + P2.from + '&to=' + P2.to, force); } catch (e) { if (!quiet) fail(e); else document.querySelectorAll('.spinning').forEach((x) => x.classList.remove('spinning')); return; }
+  if (view === 'pay') drawPay();
+  clearTimeout(P2.timer);
+  P2.timer = setTimeout(() => { if (view === 'pay' && !document.hidden) loadPay(true, true); }, 60000);
+}
+function drawPay() {
+  view = 'pay';
+  const it = state.pay, rows = it.data.rows;
+  app.replaceChildren(header('Запросы об оплате', `${it.data.from === it.data.to ? it.data.from : it.data.from + ' – ' + it.data.to} · обновлено ${it.updated.slice(-5)} · авто 1 мин`, () => loadPay(true, true)));
+  const dc = $('<div class="chips"></div>');
+  [['today', 'Сегодня'], ['yday', 'Вчера'], ['week', 'Неделя'], ['month', 'Месяц']].forEach(([k, t]) => {
+    const b = $(`<button class="chip${P2.per === k ? ' on' : ''}">${t}</button>`); b.onclick = () => { P2.per = k; [P2.from, P2.to] = kPeriod(k); loadPay(false); }; dc.appendChild(b); });
+  app.appendChild(dc);
+  const base = rows.filter((r) => (!P2.tp || r.tp === P2.tp) && (!P2.q || r.client.toLowerCase().includes(P2.q.toLowerCase()) || r.num.includes(P2.q) || r.deal.includes(P2.q)));
+  const agg = (st) => { const x = base.filter((r) => !st || r.st === st); return [x.length, x.reduce((a, r) => a + r.sum, 0)]; };
+  const tiles = $('<div class="gtiles"></div>');
+  [['W', 'Ожидание'], ['C', 'Проведено кассиром'], ['L', 'Отменено'], ['', 'Все']].forEach(([k, t]) => {
+    const [n, sm] = agg(k), c = k ? PST[k][2] : '#0F1B3D';
+    const el = $(`<div class="${P2.st === k ? 'on' : ''}"><b style="color:${c}">${n}</b><span>${t}<br><b style="font-size:12px;color:${c}">${mln(sm)}</b></span></div>`);
+    el.onclick = () => { P2.st = k; drawPay(); }; tiles.appendChild(el);
+  });
+  app.appendChild(tiles);
+  const tools = $(`<div class="tools"><input class="search" style="margin:0" placeholder="Клиент, № запроса или заказа" value="${esc(P2.q)}"></div>`);
+  app.appendChild(tools);
+  const tps = [...new Set(rows.map((r) => r.tp).filter(Boolean))].sort((a, b) => zoneCmp ? zoneCmp(a, b) : a.localeCompare(b));
+  const tc = $('<div class="chips"></div>');
+  [''].concat(tps).forEach((t) => { const b = $(`<button class="chip${P2.tp === t ? ' on' : ''}">${t ? esc(t.replace('TP ', '')) : 'Все ТП'}</button>`); b.onclick = () => { P2.tp = t; drawPay(); }; tc.appendChild(b); });
+  app.appendChild(tc);
+  const list = $('<div class="card" style="padding:0"></div>');
+  app.appendChild(list);
+  const fill = () => {
+    const rs = rows.filter((r) => (!P2.st || r.st === P2.st) && (!P2.tp || r.tp === P2.tp) && (!P2.q || r.client.toLowerCase().includes(P2.q.toLowerCase()) || r.num.includes(P2.q) || r.deal.includes(P2.q)));
+    list.replaceChildren();
+    if (!rs.length) list.appendChild($('<div class="msg">Запросов нет</div>'));
+    rs.forEach((r) => {
+      const s = PST[r.st] || [r.stn, '#E5E7EB', '#374151'];
+      list.appendChild($(`<div class="grow"><div class="gm"><b style="font-size:14px">${esc(r.client)}</b>
+        <div>${esc(r.tp)} · № ${esc(r.num)}${r.deal ? ' · заказ ' + esc(r.deal) : ''} · ${esc(r.pay)}${r.contract ? ' · ' + esc(r.contract) : ''}</div>
+        <div>создан ${esc(r.created.slice(-8, -3))} (${esc(r.by)})${r.st !== 'W' ? ` · <b style="color:${s[2]}">${r.st === 'C' ? 'проведено' : 'отменено'} ${esc(r.done.slice(-8, -3))}${r.doneBy ? ' · ' + esc(r.doneBy) : ''}</b>` : ''}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+        <div class="gr"><b style="font-size:15px;color:#0F1B3D">${fmt(r.sum)}</b><br><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:8px;background:${s[1]};color:${s[2]};font-weight:700">${esc(s[0])}</span></div></div>`));
+    });
+  };
+  tools.querySelector('input').oninput = (e) => { P2.q = e.target.value; fill(); };
+  fill();
+  app.appendChild($('<div class="note">Инкассатор принимает деньги у клиента → запрос «Ожидание». Когда кассир вносит деньги в кассу — статус меняется на «Проведено» — видно время и кто провёл. Обновляется каждую минуту.</div>'));
+  tabbar();
+}
+
 // ---------------------------------------------------------------- 📦 Остатки ТМЦ (Smartup) + голосовой поиск (без AI — распознаёт сам телефон)
 const S2 = { q: '', wh: 'Основной склад', brand: 'Все', only: false, unit: 'bl' };
 const TR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'k', ғ: 'g', ҳ: 'x' };
@@ -1515,7 +1552,7 @@ function drawer() {
     ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()]]],
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
                  M && ['Маршрут', () => routeView()], M && ['GPS мониторинг ТП', () => gpsView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
-    ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Акт сверки', () => aktView()]]],
+    ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Запросы об оплате (кассир)', () => payView()], M && ['Акт сверки', () => aktView()]]],
     ['Склад', [M && ['Остатки ТМЦ', () => stockView()]]],
     ['Справочники', [M && ['Клиенты', () => mgr('clients')]]],
     ['Оборудование', [S.includes('scan') && ['Сканинг ХО', () => show('scan', true)]]],
@@ -1532,9 +1569,8 @@ function drawer() {
     groups.forEach(([g, items]) => {
       const its = items.filter(([t]) => !q || t.toLowerCase().includes(q) || g.toLowerCase().includes(q));
       if (!its.length) return;
-      const open = q || DRW_OPEN[g];
-      const gh = $(`<button class="drw-g">${g}<svg viewBox="0 0 24 24" style="transform:rotate(${open ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`);
-      gh.onclick = () => { DRW_OPEN[g] = !DRW_OPEN[g]; render(); };
+      const open = true;                                   // hamma bo'limlar doim ochiq
+      const gh = $(`<div class="drw-g" style="cursor:default">${g}</div>`);
       list.appendChild(gh);
       if (open) its.forEach(([t, f]) => { const b = $(`<button class="drw-i">${t}</button>`); b.onclick = () => { close(); f(); }; list.appendChild(b); });
     });
