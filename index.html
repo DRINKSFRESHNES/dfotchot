@@ -277,6 +277,23 @@ body.withai .wrap{padding-bottom:180px}
 .full .fs{top:calc(12px + env(safe-area-inset-top))!important}
 body.mapfull .tabbar{display:none}
 #map{touch-action:none}
+.gpin{transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
+.gpin b{background:#fff;border:2.5px solid;border-radius:12px;font-weight:800;font-size:12px;padding:2px 7px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);color:#0F1B3D}
+.gpin i{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid;margin-top:-1px}
+.gpin.on b{animation:gpul 1.6s infinite}
+@keyframes gpul{0%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}70%{box-shadow:0 0 0 10px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+.gnum{transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#1D4ED8;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.gnum.far{background:#DC2626}.gnum.last{background:#16A34A;width:24px;height:24px}
+.gtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.gtiles div{background:var(--card);border-radius:14px;padding:8px 6px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.gtiles b{display:block;font-size:20px}.gtiles span{font-size:11px;color:var(--muted,#64748B)}
+.grow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid rgba(0,0,0,.06)}
+.grow .dt{width:12px;height:12px;border-radius:50%;flex:none}
+.grow .gm{flex:1;min-width:0}.grow .gm b{font-size:15px}.grow .gm div{font-size:12px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow .gr{text-align:right;font-size:12px;color:#64748B;white-space:nowrap}.grow .gr b{font-size:14px;color:inherit}
+.grow.sel{background:rgba(29,78,216,.08)}
+.gtl{padding:6px 12px 10px}.gtl div{display:flex;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px dashed rgba(0,0,0,.08)}
+.gtl div b{min-width:44px}.gtl .far{color:#DC2626}
 .dlabel{background:rgba(30,30,30,.72);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:11px;padding:2px 6px;box-shadow:none}
 .dlabel::before{display:none}
 .leaflet-popup-content{margin:10px 12px;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
@@ -322,7 +339,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-0010';
+const APP_VER = '20261205-0840';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -420,6 +437,7 @@ function fail(e) {
 // ---------------------------------------------------------------- главная
 let sections = null;
 const IC2 = {
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>',
   ctrl: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 11l2 2 4-4"/></svg>',
   map: '<svg viewBox="0 0 24 24"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5"/><path d="M15 6.5V20"/></svg>',
   kons: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16"/><path d="M4 10h16"/></svg>',
@@ -482,6 +500,7 @@ async function home(force) {
     scanCard = rc('fridge', '#E6F0FF', '#1D4ED8', 'Сканинг ХО', sc ? `${fmt(d)} из ${fmt(t)} ХО` : 'Сканирование холодильников', sc ? `<span class="${scanCls(p)}">${Math.round(p * 100)}%</span>` : IC2.chev, () => show('scan', true));
     if (sc) scanCard.querySelector('.rt').appendChild($(`<div class="pbar"><i style="width:${Math.min(p * 100, 100)}%;background:${col(scanCls(p))}"></i></div>`));
   }
+  if (isMgr) rc('pin', '#E8F7EE', '#15803D', 'GPS мониторинг', 'Где сейчас ТП · путь за день · визиты не на точке', IC2.chev, () => gpsView());
   if (isMgr) rc('akt', '#F1F5F9', '#0F1B3D', 'Акт сверки', 'Взаиморасчёты с клиентом за период', IC2.chev, () => aktView());
   if (isMgr) rc('orders', '#EEF2FF', '#4338CA', 'Заказы', 'Все заказы: статус, дата доставки, ТП', IC2.chev, () => ordersView());
   if (sections.includes('sales')) rc('bars', '#E8F7EE', '#15803D', 'Sales', 'План / факт продаж по ТП', IC2.chev, () => show('sales'));
@@ -851,6 +870,13 @@ function drawClientsTp() {
   app.replaceChildren(header('Клиенты', 'долги из Smartup · ' + it.updated, () => mgr('clients', true)));
   app.appendChild(chipsBar(drawClientsTp, new Set(d.zones.map((z) => z.team))));
   const zs = team === 'Все' ? d.zones : d.zones.filter((z) => z.team === team);
+  if (zs.length > 1) {
+    const all = allClients(zs), debt = all.reduce((a, c) => a + c.debt, 0), over = all.reduce((a, c) => a + c.over, 0), n = all.filter((c) => c.debt).length;
+    const el = $(`<div class="row" style="background:#0F1B3D;color:#fff"><div class="h"><div><div class="t" style="color:#fff">👥 Все клиенты ›</div><div class="a" style="color:#CBD5E1">${fmt(all.length)} клиентов · должников ${n}</div></div>
+      <div style="text-align:right"><div class="p" style="font-size:16px;color:#fff">${fmt(debt)}</div>${over ? `<div class="a" style="color:#FCA5A5">просрочено ${fmt(over)}</div>` : ''}</div></div></div>`);
+    el.onclick = () => drawClientList('*');
+    app.appendChild(el);
+  }
   zs.forEach((z) => {
     const debt = z.clients.reduce((a, c) => a + c.debt, 0), over = z.clients.reduce((a, c) => a + c.over, 0), n = z.clients.filter((c) => c.debt).length;
     const el = $(`<div class="row"><div class="h"><div><div class="t">${esc(z.zone)} ›</div><div class="a">${z.clients.length} клиентов · должников ${n}</div></div>
@@ -861,20 +887,31 @@ function drawClientsTp() {
   tabbar();
 }
 let onlyDebt = false, query = '';
+function allClients(zs) {
+  const m = new Map();
+  zs.forEach((z) => z.clients.forEach((c) => {
+    const x = m.get(c.pid);
+    if (x) { if (!x.tp.includes(z.zone)) x.tp.push(z.zone); } else m.set(c.pid, Object.assign({}, c, { tp: [z.zone] }));
+  }));
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+}
 function drawClientList(zone) {
-  const z = state.clients.data.zones.find((x) => x.zone === zone);
+  const d = state.clients.data, zsAll = team === 'Все' ? d.zones : d.zones.filter((x) => x.team === team);
+  const z = zone === '*' ? { zone: 'Все клиенты' + (team === 'Все' ? '' : ' · ' + team), clients: allClients(zsAll), all: true } : d.zones.find((x) => x.zone === zone);
   if (!z) return drawClientsTp();
   view = 'mgr2'; backTo = drawClientsTp;
-  app.replaceChildren(header(z.zone, `${z.clients.length} клиентов`));
+  app.replaceChildren(header(z.zone, `${fmt(z.clients.length)} клиентов`));
   const tools = $(`<div class="tools"><input class="search" placeholder="Поиск клиента…" value="${esc(query)}"><button class="chip${onlyDebt ? ' on' : ''}">Должники</button></div>`);
   const list = $('<div class="card"></div>');
   const fill = () => {
     list.replaceChildren();
     const q = query.trim().toLowerCase();
-    const rs = z.clients.filter((c) => (!onlyDebt || c.debt) && (!q || c.name.toLowerCase().includes(q) || c.tin.includes(q)));
+    let rs = z.clients.filter((c) => (!onlyDebt || c.debt) && (!q || c.name.toLowerCase().includes(q) || c.tin.includes(q) || (c.phone && String(c.phone).replace(/\D/g, '').includes(q.replace(/\D/g, '') || '~'))));
+    if (z.all && onlyDebt) rs = rs.slice().sort((a, b) => b.debt - a.debt);
     if (!rs.length) list.appendChild($('<div class="msg">Ничего не найдено</div>'));
+    if (rs.length > 400) list.appendChild($(`<div class="note" style="margin:4px 0 8px">Найдено ${fmt(rs.length)} — показаны первые 400. Уточните поиск.</div>`));
     rs.slice(0, 400).forEach((c) => {
-      const el = $(`<div class="cl tapc"><div><div class="nm">${esc(c.name)}</div><div class="dt">${c.tin ? 'ИНН ' + esc(c.tin) : ''}${c.phone ? ' · ' + esc(c.phone) : ''}</div></div><div class="sm ${c.over ? 'bad' : ''}">${c.debt ? fmt(c.debt) : ''}</div></div>`);
+      const el = $(`<div class="cl tapc"><div><div class="nm">${esc(c.name)}</div><div class="dt">${z.all ? '<b>' + esc(c.tp.join(', ')) + '</b>' + (c.tin ? ' · ' : '') : ''}${c.tin ? 'ИНН ' + esc(c.tin) : ''}${c.phone ? ' · ' + esc(c.phone) : ''}</div></div><div class="sm ${c.over ? 'bad' : ''}">${c.debt ? fmt(c.debt) : ''}</div></div>`);
       el.onclick = () => drawClient(c.pid, () => drawClientList(zone));
       list.appendChild(el);
     });
@@ -1264,6 +1301,106 @@ async function nakView(id) {
   tabbar();
 }
 
+// ---------------------------------------------------------------- 📍 GPS мониторинг ТП (GPS телефона ТП при визитах из Smartup)
+const G = { sel: null, timer: null };
+const GCOL = { on: '#16A34A', idle: '#F59E0B', off: '#DC2626', none: '#94A3B8' };
+const GTXT = { on: 'в работе', idle: 'пауза 30–60 мин', off: 'нет активности > 1 ч', none: 'сегодня визитов нет' };
+const gshort = (z) => z.replace(/^TP\s*/i, '');
+const ago = (m) => m == null ? '' : m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин назад';
+function gpsView() { view = 'gps'; back(true); backTo = null; loadGps(false); }
+async function loadGps(force, quiet) {
+  if (!state.gps || force) {
+    if (!quiet) loading('Получаю GPS ТП из Smartup…');
+    try { state.gps = await api('gps', force); } catch (e) { if (!quiet) fail(e); return; }
+  }
+  if (view === 'gps') drawGps();
+  clearTimeout(G.timer);
+  G.timer = setTimeout(() => { if (view === 'gps' && !document.hidden) loadGps(true, true); }, 120000);
+}
+function drawGps() {
+  view = 'gps'; document.body.classList.remove('mapfull');
+  const it = state.gps, d = it.data;
+  app.replaceChildren(header('GPS мониторинг', `сегодня ${d.day} · данные на ${d.at} · авто-обновление 2 мин`, () => loadGps(true)));
+  app.appendChild(chipsBar(drawGps, new Set(d.zones.map((z) => z.team))));
+  const zs = d.zones.filter((z) => team === 'Все' || z.team === team);
+  if (G.sel && !zs.some((z) => z.zone === G.sel)) G.sel = null;
+  const c = (st) => zs.filter((z) => z.status === st).length;
+  app.appendChild($(`<div class="gtiles"><div><b style="color:${GCOL.on}">${c('on')}</b><span>в работе</span></div><div><b style="color:${GCOL.idle}">${c('idle')}</b><span>пауза</span></div>
+    <div><b style="color:${GCOL.off}">${c('off') + c('none')}</b><span>нет активности</span></div><div><b style="color:#DC2626">${zs.reduce((a, z) => a + z.far, 0)}</b><span>визит не на точке</span></div></div>`));
+  const wrapM = $('<div style="position:relative"><div id="map"></div><button class="btn fs" style="position:absolute;right:10px;top:10px;z-index:500">⛶</button>' +
+    '<button class="btn gall" style="position:absolute;left:54px;top:10px;z-index:500;display:none">← Все ТП</button></div>');
+  app.appendChild(wrapM);
+  wrapM.querySelector('.fs').onclick = () => { wrapM.classList.toggle('full'); document.body.classList.toggle('mapfull'); setTimeout(() => { if (rmap) rmap.invalidateSize(); }, 80); };
+  const list = $('<div class="card" style="padding:0"></div>');
+  app.appendChild(list);
+  app.appendChild($('<div class="note">Точка ТП — место, где телефон ТП был при начале последнего визита (GPS из Smartup). Нажмите на ТП — покажется весь его путь за день по порядку визитов. Красный номер — визит открыт дальше 300 м от клиента. Обновляется автоматически каждые 2 минуты.</div>'));
+  tabbar();
+  const draw = () => { gpsMap(wrapM, zs); gpsList(list, zs, draw); };
+  draw();
+}
+function gpsList(list, zs, redraw) {
+  list.replaceChildren();
+  zs.forEach((z) => {
+    const sub = z.open ? `🟢 сейчас у клиента: ${esc(z.now_client)}` : z.n ? `последний визит ${z.last} · ${esc(z.pts[z.pts.length - 1].client)}` : GTXT.none;
+    const el = $(`<div class="grow${G.sel === z.zone ? ' sel' : ''}"><span class="dt" style="background:${GCOL[z.status]}"></span>
+      <div class="gm"><b>${esc(z.zone)}</b> <span style="font-size:12px;color:${GCOL[z.status]};font-weight:700">${z.idle != null && !z.open ? ago(z.idle) : z.open ? 'на визите' : ''}</span><div>${sub}</div></div>
+      <div class="gr"><b>${z.n}</b> виз. · ${String(z.km).replace('.', ',')} км${z.far ? `<br><span style="color:#DC2626;font-weight:700">⚠ ${z.far} не на точке</span>` : z.first ? `<br>${z.first}–${z.last}` : ''}</div></div>`);
+    el.onclick = () => { G.sel = G.sel === z.zone ? null : z.zone; redraw(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    list.appendChild(el);
+    if (G.sel === z.zone && z.pts.length) {
+      const tl = $('<div class="gtl"></div>');
+      z.pts.slice().reverse().forEach((p, i) => {
+        tl.appendChild($(`<div class="${p.dist > 300 ? 'far' : ''}"><b>${p.t}</b><span style="flex:1">${z.pts.length - i}. ${esc(p.client)}${p.min != null ? ` · ${p.min} мин` : p.te ? '' : ' · <b style="color:#16A34A">сейчас</b>'}</span><span>${p.dist != null ? (p.dist >= 1000 ? (p.dist / 1000).toFixed(1).replace('.', ',') + ' км' : p.dist + ' м') : ''}${p.approx ? ' ≈' : p.lat ? '' : ' нет GPS'}</span></div>`));
+      });
+      list.appendChild(tl);
+    }
+  });
+}
+function gpsMap(wrapM, zs) {
+  const box = wrapM.querySelector('#map'), all = wrapM.querySelector('.gall');
+  if (!window.L) { box.replaceChildren($('<div class="msg">Карта не загрузилась — проверьте интернет</div>')); return; }
+  const keep = rmap && rmap._gpsView ? [rmap.getCenter(), rmap.getZoom()] : null;
+  if (rmap) { try { rmap.remove(); } catch (e) {} rmap = null; }
+  rmap = L.map(box, { preferCanvas: true, zoomControl: true, tap: false }).setView([41.31, 69.28], 11);
+  rmap._gpsView = true;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(rmap);
+  const canvas = L.canvas({ padding: 0.3, tolerance: 8 });
+  const one = G.sel ? zs.find((z) => z.zone === G.sel) : null;
+  all.style.display = one ? '' : 'none';
+  all.onclick = () => { G.sel = null; drawGps(); };
+  const pts = [];
+  if (one) {
+    const line = one.pts.filter((p) => p.lat).map((p) => [p.lat, p.lng]);
+    if (line.length > 1) L.polyline(line, { renderer: canvas, color: '#1D4ED8', weight: 4, opacity: 0.75 }).addTo(rmap);
+    one.pts.forEach((p, i) => {
+      if (p.clat && p.lat && p.dist > 300) L.polyline([[p.lat, p.lng], [p.clat, p.clng]], { renderer: canvas, color: '#DC2626', weight: 2, dashArray: '5 6' }).addTo(rmap);
+      if (p.clat) L.circleMarker([p.clat, p.clng], { renderer: canvas, radius: 5, color: '#64748B', weight: 1.5, fillColor: '#fff', fillOpacity: 1 }).addTo(rmap)
+        .bindPopup(`<b>${esc(p.client)}</b><br>точка клиента`);
+      if (!p.lat) return;
+      const last = i === one.pts.length - 1;
+      const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: `<div class="gnum${p.dist > 300 ? ' far' : ''}${last ? ' last' : ''}">${i + 1}</div>`, iconSize: [0, 0] }), zIndexOffset: last ? 1000 : i }).addTo(rmap);
+      m.bindPopup(`<b>${i + 1}. ${esc(p.client)}</b><br>визит ${p.t}${p.te ? '–' + p.te : ' (идёт сейчас)'}${p.min != null ? ' · ' + p.min + ' мин' : ''}${p.dist != null ? `<br>${p.dist > 300 ? '<span style="color:#DC2626">⚠ ' : ''}от клиента ${p.dist} м${p.dist > 300 ? '</span>' : ''}` : ''}`);
+      pts.push([p.lat, p.lng]);
+    });
+  } else {
+    zs.forEach((z) => {
+      if (!z.lat) return;
+      const col = GCOL[z.status];
+      const m = L.marker([z.lat, z.lng], { icon: L.divIcon({ className: '', html: `<div class="gpin ${z.status}"><b style="border-color:${col}">${esc(gshort(z.zone))} · ${z.here_time}${z.approx ? ' ≈' : ''}</b><i style="border-top-color:${col}"></i></div>`, iconSize: [0, 0] }), zIndexOffset: z.status === 'on' ? 1000 : 0 }).addTo(rmap);
+      const pop = $(`<div><b>${esc(z.zone)}</b> — <span style="color:${col}">${GTXT[z.status]}</span><br>${z.open ? 'сейчас у: <b>' + esc(z.now_client) + '</b>' : 'последний визит: ' + esc(z.here_client) + ' · ' + z.here_time}<br>${z.idle != null && !z.open ? ago(z.idle) + '<br>' : ''}визитов ${z.n} · ${z.km} км${z.far ? ' · <span style="color:#DC2626">не на точке ' + z.far + '</span>' : ''}<br><a href="#">Показать путь за день</a></div>`);
+      pop.querySelector('a').onclick = (e) => { e.preventDefault(); G.sel = z.zone; drawGps(); };
+      m.bindPopup(pop);
+      pts.push([z.lat, z.lng]);
+    });
+  }
+  setTimeout(() => {
+    rmap.invalidateSize();
+    if (keep && !one && !G.fit) { rmap.setView(keep[0], keep[1]); return; }
+    const f = one ? pts : cleanPts(pts);
+    if (f.length) rmap.fitBounds(f, { padding: [40, 40], maxZoom: 16 });
+  }, 60);
+}
+
 // ---------------------------------------------------------------- ☰ Разделы (как меню Smartup)
 let DRW_OPEN = { 'Главное': true, 'Продажа': true };
 function drawer() {
@@ -1272,7 +1409,7 @@ function drawer() {
   const groups = [
     ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()]]],
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
-                 M && ['Маршрут', () => routeView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
+                 M && ['Маршрут', () => routeView()], M && ['GPS мониторинг ТП', () => gpsView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
     ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Акт сверки', () => aktView()]]],
     ['Справочники', [M && ['Клиенты', () => mgr('clients')]]],
     ['Оборудование', [S.includes('scan') && ['Сканинг ХО', () => show('scan', true)]]],
