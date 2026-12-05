@@ -277,6 +277,8 @@ body.withai .wrap{padding-bottom:180px}
 .full .fs{top:calc(12px + env(safe-area-inset-top))!important}
 body.mapfull .tabbar{display:none}
 #map{touch-action:none}
+.ctab{width:100%;border-collapse:collapse;font-size:13px}.ctab th{background:#F1F5F9;color:#475569;font-size:11px;padding:7px 8px;text-align:right;text-transform:uppercase;letter-spacing:.3px}
+.ctab td{padding:8px;border-top:1px solid #EEF2F7;vertical-align:top}.ctab td.num{text-align:right;white-space:nowrap}
 .brand{text-align:center;margin:34px 0 18px;user-select:none}
 .brand .bl{font-family:Unbounded,Inter,sans-serif;font-weight:800;font-size:68px;line-height:1;letter-spacing:-2px;
   background:linear-gradient(110deg,#1D4ED8 0%,#3B82F6 30%,#06B6D4 50%,#3B82F6 70%,#1D4ED8 100%);background-size:220% 100%;
@@ -349,7 +351,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1305';
+const APP_VER = '20261205-1430';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1297,6 +1299,70 @@ async function nakView(id) {
   tabbar();
 }
 
+// ---------------------------------------------------------------- 📗 Каталог (цены из Smartup: розница / опт; рекомендуемая полка — из каталога)
+const CATG = [
+  { k: 'fam', t: 'Family', s: 'Газированная и негазированная питьевая вода', img: ['cat_family.jpg'], re: /^family (airpet|без газа|с супер|plaza)/i, rec: { '0.5': 3000, '1': 4000, '1.5': 5000 } },
+  { k: 'famb', t: 'Family 5 / 10 L', s: 'Негазированная вода · большие объёмы', img: ['cat_family_big.jpg'], re: /^family (5|10),0l/i, rec: { '5': 8000, '10': 12000 } },
+  { k: 'famt', t: 'Family Time', s: 'Вода со вкусом · 0,5 L', img: ['cat_family_time.jpg'], re: /^family time/i, rec: { '0.5': 4000 } },
+  { k: 'flv', t: 'Flavis', s: 'Газированные напитки · PET', img: ['cat_flavis1.jpg', 'cat_flavis2.jpg'], re: /^flavis (?!жб)/i, rec: { '0.5': 6000, '1.25': 12000 } },
+  { k: 'flvj', t: 'Flavis ЖБ', s: 'Газированные напитки · банка', img: ['cat_flavis_jb.jpg'], re: /^flavis жб/i, rec: { '0.45': 10000 } },
+  { k: 'ark', t: 'ArkTea', s: 'Холодный чай · 0,5 и 1,25 L', img: ['cat_arktea.jpg'], re: /^arktea/i, rec: { '0.5': 6000, '1.25': 10000 } },
+  { k: 'elv', t: 'Eleviva', s: 'Сокосодержащие напитки · 0,35 и 0,75 L', img: ['cat_eleviva.jpg'], re: /^eleviva/i, rec: { '0.35': 6000, '0.75': 10000 } },
+  { k: 'oth', t: 'Прочее', s: '', img: [], re: /./, rec: {} },
+];
+const C2 = { g: 'Все', unit: 'sht', q: '' };
+const volOf = (n) => { const m = String(n).match(/(\d+[.,]\d+|\d+)\s*l\b/i); return m ? String(parseFloat(m[1].replace(',', '.'))) : ''; };
+function catalogView() { view = 'catalog'; back(true); backTo = null; loadCatalog(false); }
+async function loadCatalog(force, quiet) {
+  if (!state.catalog || force) {
+    if (!quiet) loading('Загружаю цены из Smartup…');
+    try { state.catalog = await api('catalog', force); } catch (e) { if (!quiet) fail(e); else document.querySelectorAll('.spinning').forEach((x) => x.classList.remove('spinning')); return; }
+  }
+  if (view === 'catalog') drawCatalog();
+}
+function drawCatalog() {
+  view = 'catalog';
+  const it = state.catalog, rows = it.data.rows;
+  app.replaceChildren(header('Каталог', 'цены Smartup · ' + it.updated, () => loadCatalog(true, true)));
+  const used = new Set();
+  const groups = CATG.map((g) => { const its = rows.filter((r) => !used.has(r.id) && g.re.test(r.name)); its.forEach((r) => used.add(r.id)); return Object.assign({}, g, { items: its }); }).filter((g) => g.items.length);
+  const ch = $('<div class="chips"></div>');
+  ['Все'].concat(groups.map((g) => g.t)).forEach((t) => { const b = $(`<button class="chip${C2.g === t ? ' on' : ''}">${esc(t)}</button>`); b.onclick = () => { C2.g = t; drawCatalog(); }; ch.appendChild(b); });
+  const ub = $(`<button class="chip on" style="margin-left:auto">${C2.unit === 'sht' ? 'цена за 1 шт' : 'цена за блок'}</button>`); ub.onclick = () => { C2.unit = C2.unit === 'sht' ? 'bl' : 'sht'; drawCatalog(); }; ch.appendChild(ub);
+  app.appendChild(ch);
+  const box = $(`<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center"><input class="search" style="margin:0;flex:1" placeholder="Поиск товара или скажите голосом…" value="${esc(C2.q)}"><button class="mic" aria-label="Голос">🎤</button></div><div class="note say" style="margin:6px 2px 0;display:none"></div></div>`);
+  app.appendChild(box);
+  const wrap = $('<div></div>'); app.appendChild(wrap);
+  const f = (v) => v ? fmt(v) : '—';
+  const fill = () => {
+    const qq = stockNorm(C2.q);
+    wrap.replaceChildren();
+    groups.filter((g) => C2.g === 'Все' || g.t === C2.g).forEach((g) => {
+      const its = g.items.filter((r) => stockMatch(r.name, qq));
+      if (!its.length) return;
+      const card = $(`<div class="card cat" style="padding:0;overflow:hidden;margin-bottom:14px">
+        <div style="padding:14px 14px 6px"><div style="font-family:Unbounded,Inter,sans-serif;font-weight:800;font-size:24px;color:#3B2416">${esc(g.t)}</div><div style="color:#64748B;font-size:13px">${esc(g.s)}</div></div>
+        ${g.img.map((im) => `<img src="${im}" alt="" loading="lazy" style="display:block;width:100%;max-height:260px;object-fit:contain;background:#fff">`).join('')}
+        <table class="ctab"><thead><tr><th style="text-align:left">Товар</th><th>Розница</th><th>ОПТ</th><th>Рек. полка</th></tr></thead><tbody></tbody></table></div>`);
+      const tb = card.querySelector('tbody');
+      its.forEach((r) => {
+        const k = C2.unit === 'bl' ? r.box : 1, rec = g.rec[volOf(r.name)];
+        const short = r.name.replace(new RegExp('^' + g.t.split(' ')[0], 'i'), '').replace(/^\s*(ЖБ\s*)?/i, '').trim() || r.name;
+        tb.appendChild($(`<tr><td>${esc(short)}${r.avail != null && r.avail <= 0 ? ' <span style="color:#DC2626;font-size:11px">нет на складе</span>' : ''}<div style="color:#94A3B8;font-size:11px">в блоке ${r.box} шт</div></td>
+          <td class="num" style="color:#C2410C;font-weight:800">${f(r.rozn * k)}</td><td class="num" style="font-weight:700">${f(r.opt && r.opt * k)}</td><td class="num" style="color:#64748B">${f(rec && rec * k)}</td></tr>`));
+      });
+      wrap.appendChild(card);
+    });
+    if (!wrap.children.length) wrap.appendChild($('<div class="msg">Ничего не найдено</div>'));
+  };
+  const inp = box.querySelector('input'), say = box.querySelector('.say');
+  inp.oninput = () => { C2.q = inp.value; fill(); };
+  box.querySelector('.mic').onclick = (e) => { say.style.display = ''; voice(e.currentTarget, inp, say, () => { C2.q = inp.value; fill(); say.textContent = '🔎 «' + inp.value + '»'; }); };
+  fill();
+  app.appendChild($(`<div class="note">Розница — «ЦЕНЫ ДЛЯ РОЗНИЦЫ», ОПТ — «ЦЕНЫ ДЛЯ ОПТ КАНАЛА» из Smartup (сум ${C2.unit === 'sht' ? 'за 1 шт' : 'за блок'}). «Рек. полка» — рекомендуемая цена на полке из каталога. Показаны товары, которые есть на складе.</div>`));
+  tabbar();
+}
+
 // ---------------------------------------------------------------- 💵 Запросы об оплате (инкассатор → кассир)
 const P2 = { per: 'today', from: '', to: '', st: 'W', q: '', tp: '' };
 const PST = { W: ['Ожидание', '#DBEAFE', '#1E40AF'], C: ['Проведено', '#DCFCE7', '#166534'], L: ['Отменён', '#FEE2E2', '#991B1B'] };
@@ -1563,7 +1629,7 @@ function drawer() {
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
                  M && ['Маршрут', () => routeView()], M && ['GPS мониторинг ТП', () => gpsView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
     ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Запросы об оплате (кассир)', () => payView()], M && ['Акт сверки', () => aktView()]]],
-    ['Склад', [M && ['Остатки ТМЦ', () => stockView()]]],
+    ['Склад', [M && ['Каталог (цены)', () => catalogView()], M && ['Остатки ТМЦ', () => stockView()]]],
     ['Справочники', [M && ['Клиенты', () => mgr('clients')]]],
     ['Оборудование', [S.includes('scan') && ['Сканинг ХО', () => show('scan', true)]]],
   ].map(([g, it]) => [g, it.filter(Boolean)]).filter(([, it]) => it.length);
