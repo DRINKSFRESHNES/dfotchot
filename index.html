@@ -351,7 +351,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1430';
+const APP_VER = '20261205-1435';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1625,11 +1625,11 @@ function drawer() {
   document.querySelectorAll('.drw-bg').forEach((x) => x.remove());
   const S = sections || [], M = S.includes('nazorat');
   const groups = [
-    ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()]]],
+    ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()], M && ['📗 Каталог (цены)', () => catalogView()]]],
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
                  M && ['Маршрут', () => routeView()], M && ['GPS мониторинг ТП', () => gpsView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
     ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Запросы об оплате (кассир)', () => payView()], M && ['Акт сверки', () => aktView()]]],
-    ['Склад', [M && ['Каталог (цены)', () => catalogView()], M && ['Остатки ТМЦ', () => stockView()]]],
+    ['Склад', [M && ['Остатки ТМЦ', () => stockView()]]],
     ['Справочники', [M && ['Клиенты', () => mgr('clients')]]],
     ['Оборудование', [S.includes('scan') && ['Сканинг ХО', () => show('scan', true)]]],
   ].map(([g, it]) => [g, it.filter(Boolean)]).filter(([, it]) => it.length);
