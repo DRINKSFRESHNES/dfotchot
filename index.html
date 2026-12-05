@@ -340,7 +340,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1225';
+const APP_VER = '20261205-1235';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1313,7 +1313,7 @@ const lat = (t) => String(t || '').toLowerCase().replace(/[’'`ʻʼ‘]/g, '').
 const SYN = [[/\bshaftoli|персик/g, 'persik'], [/\btarvuz|арбуз/g, 'arbuz'], [/\bkulupnay|klubnika/g, 'klubnika'], [/\bmalina/g, 'malina'], [/\bolma\b/g, 'yabl'],
   [/\bnok\b/g, 'grush'], [/\blimon/g, 'limon'], [/\bapelsin/g, 'apelsin'], [/\byashil/g, 'zelen'], [/\bkora\b/g, 'chern'], [/\bormon mevalari|ormon|lesn/g, 'lesn yagod'],
   [/\bgazsiz|gazi yok|bez gaza/g, 'bez gaz'], [/\bgazli\b/g, 'gaz'], [/\bsuv\b/g, 'airpet'], [/\barkti\b|\barktea|\bark ti\b|\barkt/g, 'arktea'], [/\bflaviz|\bflavis/g, 'flavis'],
-  [/\bfemili|\bfamili\b/g, 'family'], [/\bmango/g, 'mango'], [/\bmarakuya|marakuy/g, 'marakuy'],
+  [/\bfemili|\bfamili\b/g, 'family'], [/\bmango/g, 'mango'], [/\btemir banka|\bbanka|\bjestyan|zhb|\bjb\b|\bje be\b/g, 'jb'], [/\bmarakuya|marakuy/g, 'marakuy'],
   [/\bbir yigirma besh|bir yigirma bes|1[ .]25|1 i 25|odin dvadtsat pyat/g, '1.25'], [/\bbir yarim|1[ .]5\b|poltora/g, '1.5'], [/\byarim litr|yarim|0[ .]5|pol litra/g, '0.5'],
   [/\bbir litr|1 litr/g, '1l'], [/\bikki litr|2 litr/g, '2l'], [/\blitr|litra|l\b/g, '']];
 function stockNorm(t) { let x = ' ' + lat(t) + ' '; SYN.forEach(([re, to]) => { x = x.replace(re, ' ' + to + ' '); }); return x.replace(/\s+/g, ' ').trim(); }
@@ -1322,7 +1322,7 @@ function stockMatch(name, q) {
   const n = ' ' + stockNorm(name).replace(/[()/]/g, ' ') + ' ', nn = n.replace(/\s/g, '');
   return q.split(' ').filter((w) => w.length > 1 || /\d/.test(w)).every((w) => n.includes(w) || nn.includes(w) || (w.length >= 4 && n.includes(w.slice(0, 4))));
 }
-const brandOf = (n) => { const x = lat(n); return x.startsWith('ark') ? 'ArkTea' : x.startsWith('family') ? 'Family' : x.startsWith('flavis') ? 'Flavis' : x.startsWith('elevi') ? 'Eleviva' : 'Прочее'; };
+const brandOf = (n) => { const x = lat(n); return x.startsWith('ark') ? 'ArkTea' : x.startsWith('family') ? 'Family' : x.startsWith('flavis') ? (/жб/i.test(n) ? 'Flavis ЖБ' : 'Flavis') : x.startsWith('red') ? 'Red Fire' : x.startsWith('elevi') ? 'Eleviva' : 'Прочее'; };
 function stockView() { view = 'stock'; back(true); backTo = null; loadStock(false); }
 async function loadStock(force, quiet) {
   if (!state.stock || force) {
@@ -1348,11 +1348,12 @@ function drawStock() {
   const ch2 = $('<div class="chips"></div>');
   ['Все'].concat(brands).forEach((w) => { const b = $(`<button class="chip${S2.brand === w ? ' on' : ''}">${esc(w)}</button>`); b.onclick = () => { S2.brand = w; drawStock(); }; ch2.appendChild(b); });
   const ob = $(`<button class="chip${S2.only ? ' on' : ''}">Только в наличии</button>`); ob.onclick = () => { S2.only = !S2.only; drawStock(); }; ch2.appendChild(ob);
-  const ub = $(`<button class="chip">${S2.unit === 'bl' ? 'в блоках' : 'в штуках'}</button>`); ub.onclick = () => { S2.unit = S2.unit === 'bl' ? 'sht' : 'bl'; drawStock(); }; ch2.appendChild(ub);
   app.appendChild(ch2);
   const list = $('<div class="card" style="padding:0"></div>'), sum = $('<div class="note" style="margin:0 0 8px"></div>');
   app.appendChild(sum); app.appendChild(list);
-  const q = (v) => { const b = S2.unit === 'bl' ? v.box : 1; return (x) => { const y = x / b; return (Math.round(y * 10) / 10).toLocaleString('ru-RU').replace(/ /g, ' ') + (S2.unit === 'bl' ? ' бл' : ' шт'); }; };
+  const nf = (x) => Math.round(x).toLocaleString('ru-RU').replace(/\s/g, ' ');
+  const q = (v) => (x) => { const b = v.box || 1, neg = x < 0, a = Math.abs(x), bl = Math.floor(a / b + 1e-9), sh = Math.round(a - bl * b);
+    return (neg ? '−' : '') + (bl || !sh ? nf(bl) + ' бл' : '') + (sh ? (bl ? ' ' : '') + sh + ' шт' : ''); };
   const fill = () => {
     const qq = stockNorm(S2.q);
     const rs = rows.filter((r) => (S2.wh === 'Все' || r.wh === S2.wh) && (S2.brand === 'Все' || brandOf(r.name) === S2.brand) && (!S2.only || r.avail > 0)
@@ -1366,8 +1367,8 @@ function drawStock() {
         <div>остаток ${f(r.bal)}${r.ord ? ' · в заказах ' + f(r.ord) : ''}${r.tr ? ' · в пути ' + f(r.tr) : ''}</div></div>
         <div class="gr">доступно<br><b style="font-size:17px;color:${low ? '#DC2626' : '#0F1B3D'}">${f(r.avail)}</b></div></div>`));
     });
-    const tb = rs.reduce((a, r) => a + r.avail / (S2.unit === 'bl' ? r.box : 1), 0);
-    sum.innerHTML = `Найдено <b>${rs.length}</b> позиций · доступно всего <b>${Math.round(tb).toLocaleString('ru-RU').replace(/ /g, ' ')} ${S2.unit === 'bl' ? 'бл' : 'шт'}</b>`;
+    const tb = rs.reduce((a, r) => a + Math.max(r.avail, 0) / (r.box || 1), 0);
+    sum.innerHTML = `Найдено <b>${rs.length}</b> позиций · доступно всего <b>${nf(tb)} бл</b>`;
   };
   inp.oninput = () => { S2.q = inp.value; fill(); };
   box.querySelector('.mic').onclick = (e) => voice(e.currentTarget, inp, say, () => { S2.q = inp.value; fill(); say.textContent = '🔎 «' + inp.value + '»'; });
