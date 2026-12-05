@@ -340,7 +340,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1115';
+const APP_VER = '20261205-1225';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -438,6 +438,7 @@ function fail(e) {
 // ---------------------------------------------------------------- главная
 let sections = null;
 const IC2 = {
+  box: '<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5"/><path d="M12 12v9"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/></svg>',
   ctrl: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 11l2 2 4-4"/></svg>',
   map: '<svg viewBox="0 0 24 24"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5"/><path d="M15 6.5V20"/></svg>',
@@ -501,6 +502,7 @@ async function home(force) {
     scanCard = rc('fridge', '#E6F0FF', '#1D4ED8', 'Сканинг ХО', sc ? `${fmt(d)} из ${fmt(t)} ХО` : 'Сканирование холодильников', sc ? `<span class="${scanCls(p)}">${Math.round(p * 100)}%</span>` : IC2.chev, () => show('scan', true));
     if (sc) scanCard.querySelector('.rt').appendChild($(`<div class="pbar"><i style="width:${Math.min(p * 100, 100)}%;background:${col(scanCls(p))}"></i></div>`));
   }
+  if (isMgr) rc('box', '#FEF3C7', '#B45309', 'Остатки ТМЦ', 'Склад · поиск товара голосом', IC2.chev, () => stockView());
   if (isMgr) rc('pin', '#E8F7EE', '#15803D', 'GPS мониторинг', 'Где сейчас ТП · путь за день · визиты не на точке', IC2.chev, () => gpsView());
   if (isMgr) rc('akt', '#F1F5F9', '#0F1B3D', 'Акт сверки', 'Взаиморасчёты с клиентом за период', IC2.chev, () => aktView());
   if (isMgr) rc('orders', '#EEF2FF', '#4338CA', 'Заказы', 'Все заказы: статус, дата доставки, ТП', IC2.chev, () => ordersView());
@@ -1302,6 +1304,77 @@ async function nakView(id) {
   tabbar();
 }
 
+// ---------------------------------------------------------------- 📦 Остатки ТМЦ (Smartup) + голосовой поиск (без AI — распознаёт сам телефон)
+const S2 = { q: '', wh: 'Основной склад', brand: 'Все', only: false, unit: 'bl' };
+const TR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'k', ғ: 'g', ҳ: 'x' };
+const lat = (t) => String(t || '').toLowerCase().replace(/[’'`ʻʼ‘]/g, '').split('').map((c) => (TR[c] !== undefined ? TR[c] : c)).join('')
+  .replace(/q/g, 'k').replace(/kh/g, 'x').replace(/(^|[^sc])h/g, '$1x').replace(/w/g, 'v').replace(/[,]/g, '.');
+// o'zbekcha / so'zlashuv → mahsulot nomidagi so'z
+const SYN = [[/\bshaftoli|персик/g, 'persik'], [/\btarvuz|арбуз/g, 'arbuz'], [/\bkulupnay|klubnika/g, 'klubnika'], [/\bmalina/g, 'malina'], [/\bolma\b/g, 'yabl'],
+  [/\bnok\b/g, 'grush'], [/\blimon/g, 'limon'], [/\bapelsin/g, 'apelsin'], [/\byashil/g, 'zelen'], [/\bkora\b/g, 'chern'], [/\bormon mevalari|ormon|lesn/g, 'lesn yagod'],
+  [/\bgazsiz|gazi yok|bez gaza/g, 'bez gaz'], [/\bgazli\b/g, 'gaz'], [/\bsuv\b/g, 'airpet'], [/\barkti\b|\barktea|\bark ti\b|\barkt/g, 'arktea'], [/\bflaviz|\bflavis/g, 'flavis'],
+  [/\bfemili|\bfamili\b/g, 'family'], [/\bmango/g, 'mango'], [/\bmarakuya|marakuy/g, 'marakuy'],
+  [/\bbir yigirma besh|bir yigirma bes|1[ .]25|1 i 25|odin dvadtsat pyat/g, '1.25'], [/\bbir yarim|1[ .]5\b|poltora/g, '1.5'], [/\byarim litr|yarim|0[ .]5|pol litra/g, '0.5'],
+  [/\bbir litr|1 litr/g, '1l'], [/\bikki litr|2 litr/g, '2l'], [/\blitr|litra|l\b/g, '']];
+function stockNorm(t) { let x = ' ' + lat(t) + ' '; SYN.forEach(([re, to]) => { x = x.replace(re, ' ' + to + ' '); }); return x.replace(/\s+/g, ' ').trim(); }
+function stockMatch(name, q) {
+  if (!q) return true;
+  const n = ' ' + stockNorm(name).replace(/[()/]/g, ' ') + ' ', nn = n.replace(/\s/g, '');
+  return q.split(' ').filter((w) => w.length > 1 || /\d/.test(w)).every((w) => n.includes(w) || nn.includes(w) || (w.length >= 4 && n.includes(w.slice(0, 4))));
+}
+const brandOf = (n) => { const x = lat(n); return x.startsWith('ark') ? 'ArkTea' : x.startsWith('family') ? 'Family' : x.startsWith('flavis') ? 'Flavis' : x.startsWith('elevi') ? 'Eleviva' : 'Прочее'; };
+function stockView() { view = 'stock'; back(true); backTo = null; loadStock(false); }
+async function loadStock(force, quiet) {
+  if (!state.stock || force) {
+    if (!quiet) loading('Загружаю остатки из Smartup…');
+    try { state.stock = await api('stock', force); } catch (e) { if (!quiet) fail(e); else document.querySelectorAll('.spinning').forEach((x) => x.classList.remove('spinning')); return; }
+  }
+  if (view === 'stock') drawStock();
+}
+function drawStock() {
+  view = 'stock';
+  const it = state.stock, rows = it.data.rows;
+  app.replaceChildren(header('Остатки ТМЦ', 'Smartup · обновлено ' + it.updated.slice(-5), () => loadStock(true, true)));
+  const box = $(`<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center">
+      <input class="search" style="margin:0;flex:1" placeholder="Название, код или скажите голосом…" value="${esc(S2.q)}" aria-label="Поиск товара">
+      <button class="mic" aria-label="Голосовой поиск">🎤</button></div><div class="note say" style="margin:6px 2px 0">🎤 Скажите, например: «арктеа персик ноль пять» или «flavis bir yarim»</div></div>`);
+  const inp = box.querySelector('input'), say = box.querySelector('.say');
+  app.appendChild(box);
+  const whs = [...new Set(rows.map((r) => r.wh))];
+  const ch1 = $('<div class="chips"></div>');
+  ['Все'].concat(whs).forEach((w) => { const b = $(`<button class="chip${S2.wh === w ? ' on' : ''}">${esc(w === 'Все' ? 'Все склады' : w)}</button>`); b.onclick = () => { S2.wh = w; drawStock(); }; ch1.appendChild(b); });
+  if (whs.length > 1) app.appendChild(ch1); else S2.wh = 'Все';
+  const brands = [...new Set(rows.map((r) => brandOf(r.name)))].sort();
+  const ch2 = $('<div class="chips"></div>');
+  ['Все'].concat(brands).forEach((w) => { const b = $(`<button class="chip${S2.brand === w ? ' on' : ''}">${esc(w)}</button>`); b.onclick = () => { S2.brand = w; drawStock(); }; ch2.appendChild(b); });
+  const ob = $(`<button class="chip${S2.only ? ' on' : ''}">Только в наличии</button>`); ob.onclick = () => { S2.only = !S2.only; drawStock(); }; ch2.appendChild(ob);
+  const ub = $(`<button class="chip">${S2.unit === 'bl' ? 'в блоках' : 'в штуках'}</button>`); ub.onclick = () => { S2.unit = S2.unit === 'bl' ? 'sht' : 'bl'; drawStock(); }; ch2.appendChild(ub);
+  app.appendChild(ch2);
+  const list = $('<div class="card" style="padding:0"></div>'), sum = $('<div class="note" style="margin:0 0 8px"></div>');
+  app.appendChild(sum); app.appendChild(list);
+  const q = (v) => { const b = S2.unit === 'bl' ? v.box : 1; return (x) => { const y = x / b; return (Math.round(y * 10) / 10).toLocaleString('ru-RU').replace(/ /g, ' ') + (S2.unit === 'bl' ? ' бл' : ' шт'); }; };
+  const fill = () => {
+    const qq = stockNorm(S2.q);
+    const rs = rows.filter((r) => (S2.wh === 'Все' || r.wh === S2.wh) && (S2.brand === 'Все' || brandOf(r.name) === S2.brand) && (!S2.only || r.avail > 0)
+      && (stockMatch(r.name, qq) || (S2.q && r.code.includes(S2.q.trim()))));
+    list.replaceChildren();
+    if (!rs.length) list.appendChild($('<div class="msg">Ничего не найдено. Попробуйте короче: «персик», «0.5», «flavis».</div>'));
+    rs.forEach((r) => {
+      const f = q(r), low = r.avail <= 0;
+      list.appendChild($(`<div class="grow"><span class="dt" style="background:${low ? '#DC2626' : r.avail < r.box * 20 ? '#F59E0B' : '#16A34A'}"></span>
+        <div class="gm"><b style="font-size:14px">${esc(r.name)}</b><div>${esc(r.code)}${S2.wh === 'Все' && whs.length > 1 ? ' · ' + esc(r.wh) : ''} · в блоке ${r.box} ${esc(r.unit)}</div>
+        <div>остаток ${f(r.bal)}${r.ord ? ' · в заказах ' + f(r.ord) : ''}${r.tr ? ' · в пути ' + f(r.tr) : ''}</div></div>
+        <div class="gr">доступно<br><b style="font-size:17px;color:${low ? '#DC2626' : '#0F1B3D'}">${f(r.avail)}</b></div></div>`));
+    });
+    const tb = rs.reduce((a, r) => a + r.avail / (S2.unit === 'bl' ? r.box : 1), 0);
+    sum.innerHTML = `Найдено <b>${rs.length}</b> позиций · доступно всего <b>${Math.round(tb).toLocaleString('ru-RU').replace(/ /g, ' ')} ${S2.unit === 'bl' ? 'бл' : 'шт'}</b>`;
+  };
+  inp.oninput = () => { S2.q = inp.value; fill(); };
+  box.querySelector('.mic').onclick = (e) => voice(e.currentTarget, inp, say, () => { S2.q = inp.value; fill(); say.textContent = '🔎 «' + inp.value + '»'; });
+  fill();
+  tabbar();
+}
+
 // ---------------------------------------------------------------- 📍 GPS мониторинг ТП (GPS телефона ТП при визитах из Smartup)
 const G = { sel: null, timer: null, st: null };
 const GGRP = { on: ['on'], idle: ['idle'], off: ['off', 'nogps'], none: ['none'] };
@@ -1442,6 +1515,7 @@ function drawer() {
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
                  M && ['Маршрут', () => routeView()], M && ['GPS мониторинг ТП', () => gpsView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
     ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Акт сверки', () => aktView()]]],
+    ['Склад', [M && ['Остатки ТМЦ', () => stockView()]]],
     ['Справочники', [M && ['Клиенты', () => mgr('clients')]]],
     ['Оборудование', [S.includes('scan') && ['Сканинг ХО', () => show('scan', true)]]],
   ].map(([g, it]) => [g, it.filter(Boolean)]).filter(([, it]) => it.length);
