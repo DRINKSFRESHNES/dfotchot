@@ -339,7 +339,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1010';
+const APP_VER = '20261205-1045';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1106,7 +1106,7 @@ const OST = [['B#N', 'Новый', '#DBEAFE', '#1E40AF'], ['B#W', 'В ожида
              ['B#S', 'Отгружен', '#CCFBF1', '#115E59'], ['B#V', 'Доставлен', '#DCFCE7', '#166534'], ['A', 'Архив', '#E5E7EB', '#374151']];
 const ostOf = (code, name) => OST.find((x) => x[0] === code || x[1] === name) || [code, name || code, '#E5E7EB', '#374151'];
 let O = null, Ores = null, Oshow = 200;
-function oDefault() { const t = todayIso(); return { per: 'today', by: 'delivery', date_from: t, date_to: t, status: ['B#N', 'B#W', 'B#E', 'B#S', 'B#V'], tp: [], q: '', pay: '', exp: '', only: '', open: false }; }
+function oDefault() { const t = todayIso(); return { per: 'all', by: 'delivery', date_from: t, date_to: t, status: ['B#N', 'B#W', 'B#E', 'B#S', 'B#V'], tp: [], q: '', pay: '', exp: '', only: '', open: false }; }
 function oPeriod(code) {
   const t = new Date(); t.setHours(12, 0, 0, 0); const add = (n) => { const y = new Date(t); y.setDate(y.getDate() + n); return isoOf(y); };
   if (code === 'tom') return [add(1), add(1)];
@@ -1115,7 +1115,7 @@ function oPeriod(code) {
 function ordersView() { if (!O) O = oDefault(); if (Ores) drawOrders(); else ordersLoad(false); }
 async function ordersLoad(force) {
   view = 'orders'; back(true); backTo = null;
-  const p = { date_from: O.date_from, date_to: O.date_to, by: O.by, status: O.status };
+  const p = { date_from: O.date_from, date_to: O.date_to, by: O.by, status: O.status, per: O.per };
   loading('Загружаю заказы из Smartup…');
   try { Ores = await api('orders?p=' + encodeURIComponent(JSON.stringify(p)), force); Oshow = 200; } catch (e) { fail(e); return; }
   drawOrders();
@@ -1123,7 +1123,7 @@ async function ordersLoad(force) {
 function drawOrders() {
   view = 'orders'; back(true); backTo = null;
   const d = Ores.data;
-  app.replaceChildren(header('Заказы', `${d.by === 'deal_time' ? 'Дата заказа' : 'Доставка'}: ${d.from === d.to ? d.from : d.from + ' – ' + d.to}`, () => { O = oDefault(); Osel.clear(); ordersLoad(true); }));
+  app.replaceChildren(header('Заказы', d.by === 'all' ? 'Все заказы (кроме архива) · как в Smartup' : `${d.by === 'deal_time' ? 'Дата заказа' : 'Доставка'}: ${d.from === d.to ? d.from : d.from + ' – ' + d.to}`, () => { O = oDefault(); Osel.clear(); ordersLoad(true); }));
   // --- filtr
   const f = $(`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" class="ft"><b>Фильтр</b><span style="color:var(--muted);font-size:13px">${O.open ? 'Скрыть ▲' : 'Показать ▼'}</span></div></div>`);
   f.querySelector('.ft').onclick = () => { O.open = !O.open; drawOrders(); };
@@ -1132,15 +1132,15 @@ function drawOrders() {
     const chips = (items, isOn, click) => { const w = $('<div class="kchips"></div>'); items.forEach(([k, t]) => { const x = $(`<button class="${isOn(k) ? 'on' : ''}">${t}</button>`); x.onclick = () => { click(k); const y = window.scrollY; drawOrders(); window.scrollTo(0, y); }; w.appendChild(x); }); f.appendChild(w); };
     sec('Дата');
     chips([['delivery', 'Доставки'], ['deal', 'Заказа']], (k) => O.by === k, (k) => { O.by = k; });
-    chips([['today', 'Сегодня'], ['tom', 'Завтра'], ['yday', 'Вчера'], ['week', 'Неделя'], ['month', 'Месяц'], ['custom', 'Даты…']],
-      (k) => O.per === k, (k) => { O.per = k; const p = oPeriod(k); if (p) [O.date_from, O.date_to] = p; });
+    chips([['all', 'Все'], ['today', 'Сегодня'], ['tom', 'Завтра'], ['yday', 'Вчера'], ['week', 'Неделя'], ['month', 'Месяц'], ['custom', 'Даты…']],
+      (k) => O.per === k, (k) => { O.per = k; if (k === 'all') { O.status = O.status.filter((x) => x !== 'A'); if (!O.status.length) O.status = ['B#N', 'B#W', 'B#E', 'B#S', 'B#V']; return; } const p = oPeriod(k); if (p) [O.date_from, O.date_to] = p; });
     if (O.per === 'custom') {
       const g = $(`<div class="kgrid" style="margin-top:8px"><input type="date" class="kin" value="${esc(O.date_from)}"><input type="date" class="kin" value="${esc(O.date_to)}"></div>`);
       const [i1, i2] = g.querySelectorAll('input'); i1.onchange = () => { O.date_from = i1.value; }; i2.onchange = () => { O.date_to = i2.value; };
       f.appendChild(g);
     }
     sec('Статус');
-    chips(OST.map(([k, t]) => [k, t]), (k) => O.status.includes(k), (k) => { O.status = O.status.includes(k) ? O.status.filter((x) => x !== k) : O.status.concat(k); if (!O.status.length) O.status = [k]; });
+    chips(OST.map(([k, t]) => [k, t]), (k) => O.status.includes(k), (k) => { if (k === 'A' && O.per === 'all') { O.per = 'today'; [O.date_from, O.date_to] = oPeriod('today'); } O.status = O.status.includes(k) ? O.status.filter((x) => x !== k) : O.status.concat(k); if (!O.status.length) O.status = [k]; });
     sec('Рабочая зона');
     chips([['*', 'Все']].concat((SV ? SVT : KTP).map((t) => [t, t.replace('TP ', '')])), (k) => (k === '*' ? !O.tp.length : O.tp.includes(k)),
       (k) => { if (k === '*') O.tp = []; else O.tp = O.tp.includes(k) ? O.tp.filter((x) => x !== k) : O.tp.concat(k); });
