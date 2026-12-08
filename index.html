@@ -1691,7 +1691,7 @@ const ANC = (() => {
       ['К прошлому году (тот же период)', P(k.pY, 1), fmt(ly)],
       ['Прогноз на конец месяца', N(proj, 1), pTxt(k.pP) + ' к прошлому месяцу (весь)'],
       ['В среднем за раб. день', N(k.perDay, 1), 'сум']];
-    const note = `* Прошлый месяц — тот же период: ${dd(d.prevFrom)} – ${dd(d.prevTo)}; прошлый год: ${dd(d.lyFrom)} – ${dd(d.lyTo)}. Продажи — Архив, Доставлен, Отгружен, по дате доставки. Прогноз — по рабочим дням (пн–сб).`;
+    const note = `* Прошлый месяц — столько же рабочих дней (${d.wdDone}, пн–сб): ${dd(d.prevFrom)} – ${dd(d.prevTo)}; прошлый год: ${dd(d.lyFrom)} – ${dd(d.lyTo)}. Продажи — Архив, Доставлен, Отгружен, по дате доставки. Прогноз — по рабочим дням (пн–сб).`;
     const daily = (() => { const c = cum(d.month), p = cum(d.prevMonth), rows = [];
       for (let x = 1; x <= 31; x++) { const a = c.find(q => q.day === x), b = p.find(q => q.day === x); if (a || b) rows.push({ c: [S(String(x)), N(a ? a.d : 0), N(a ? a.v : 0), N(b ? b.d : 0), N(b ? b.v : 0)] }); }
       return { id: 'days', title: 'По дням', head: ['День', k.mName + ': за день', k.mName + ': накопительно', k.pName + ': за день', k.pName + ': накопительно'], rows }; })();
@@ -1730,37 +1730,208 @@ const ANC = (() => {
     const monthTab = { id: 'akbm', title: 'АКБ по месяцам', head: ['Месяц', 'АКБ', 'Заказов', 'Средний заказ', 'АКБ к пред. месяцу'],
       rows: months.map((x, i) => ({ c: [S(x.label + (x.cur ? ' (тек.)' : '')), N(x.v, 1), N(x.o), N(chk(x.s, x.o)), P(i ? pct(x.v, months[i - 1].v) : null)] })) };
     return { k, kpi, months, monthTab, tables: [{ id: 'akbtp', title: 'АКБ по ТП', head: ['ТП', 'АКБ', 'Пр. месяц*', 'Δ %', 'Заказов', 'Средний заказ', 'Δ ср. заказа'], rows }],
-      note: '* Тот же период прошлого месяца. АКБ — уникальные клиенты с покупкой (Архив, Доставлен, Отгружен). Итог по командам — сумма по ТП.' + (F.brand ? ' Фильтр бренда: клиенты, купившие ' + F.brand + '.' : '') };
+      note: '* Прошлый месяц — столько же рабочих дней (пн–сб). АКБ — уникальные клиенты с покупкой (Архив, Доставлен, Отгружен). Итог по командам — сумма по ТП.' + (F.brand ? ' Фильтр бренда: клиенты, купившие ' + F.brand + '.' : '') };
   }
 
   // ------------------------------------------------ 🎁 Акции
+  // Smartup konstruktorida aksiya kesimiga faqat bonus (0 narxli) qatorlar tushadi; pullik qatorlar «Другие» da.
+  // Shuning uchun aksiya samarasi: shu aksiya tushgan ZAKAZLARNING umumiy summasi + berilgan bonus (dona).
   function aks(K, F) {
-    const name = n => (!n || /^без/i.test(n) ? NOPROMO : n);
-    const by = rows => { const o = {}; rows.filter(r => okTp(F, r.d[0])).forEach(r => { const x = o[name(r.d[1])] = o[name(r.d[1])] || [0, 0, 0]; r.v.forEach((v, i) => { x[i] += +v || 0; }); }); return o; };
-    const c = by(K.cur), p = by(K.prev);
-    const tot = o => Object.values(o).reduce((a, x) => a + x[0], 0);
-    const allC = tot(c), allP = tot(p), prC = allC - ((c[NOPROMO] || [0])[0]), prP = allP - ((p[NOPROMO] || [0])[0]);
-    const shC = allC ? prC / allC * 100 : 0, shP = allP ? prP / allP * 100 : 0;
-    const names = [...new Set(Object.keys(c).concat(Object.keys(p)))].filter(n => n !== NOPROMO).sort((a, b) => ((c[b] || [0])[0]) - ((c[a] || [0])[0]));
-    const z = [0, 0, 0];
-    const line = (n, x, y, kk) => ({ k: kk || '', c: [S(n), N(x[0], 1), N(y[0]), P(pct(x[0], y[0]), 1), { v: allC ? x[0] / allC * 100 : 0, t: 'sh' }, N(x[1]), N(x[2])] });
-    const rows = names.map(n => line(n, c[n] || z, p[n] || z));
-    if (names.length) rows.push(line('Итого по акциям', [prC, names.reduce((a, n) => a + (c[n] || z)[1], 0), names.reduce((a, n) => a + (c[n] || z)[2], 0)], [prP, 0, 0], 'sv'));
-    rows.push(line(NOPROMO, c[NOPROMO] || z, p[NOPROMO] || z, 'sv'));
-    rows.push(line('Итого', [allC, 0, 0], [allP, 0, 0], 'tot'));
-    rows[rows.length - 1].c[5] = S(''); rows[rows.length - 1].c[6] = S('');
-    const k = { prC, prP, allC, shC, shP, pPr: pct(prC, prP), n: names.length, best: names[0] || '' };
+    const isNo = n => !n || /^(без|другие|прочие)/i.test(String(n).trim());
+    const per = P0 => {
+      // zakaz qatorlari: deal -> {tovar: summa}, tovar -> brend
+      const lines = {}, brandOf = {};
+      (P0.lines || []).forEach(r => { const [deal, br, tv] = r.d; (lines[deal] = lines[deal] || {})[tv] = ((lines[deal] || {})[tv] || 0) + r.s; brandOf[tv] = br; });
+      const dealSum = id => Object.values(lines[id] || {}).reduce((x, v) => x + v, 0);
+      // aksiya -> deal -> bonus tovarlar
+      const act = {};
+      (P0.deals || []).forEach(r => { if (!okTp(F, r.d[0]) || isNo(r.d[1])) return;
+        const a = act[r.d[1]] = act[r.d[1]] || { deals: {}, qty: 0, clients: 0 };
+        (a.deals[r.d[2]] = a.deals[r.d[2]] || new Set()).add(r.d[4]); if (r.d[3]) brandOf[r.d[4]] = brandOf[r.d[4]] || r.d[3]; a.qty += r.s; });
+      let total = 0;
+      (P0.agg || []).forEach(r => { if (!okTp(F, r.d[0])) return; total += r.v[0];
+        if (!isNo(r.d[1]) && act[r.d[1]]) act[r.d[1]].clients += r.v[1]; });
+      // aksiya tovarlari summasi: zakaz ichida bonus tovar bilan bir xil tovarlar; topilmasa — bonus brendi tovarlari
+      const used = {};                                   // deal -> Set(tovar) — jami qatorda takrorlanmasin
+      const promoLines = (deal, bonus) => {
+        const L = lines[deal] || {};
+        let keys = Object.keys(L).filter(tv => bonus.has(tv) && L[tv] !== 0);
+        if (!keys.length) { const brs = new Set([...bonus].map(tv => brandOf[tv]).filter(Boolean)); keys = Object.keys(L).filter(tv => brs.has(brandOf[tv]) && L[tv] !== 0); }
+        return keys;
+      };
+      Object.values(act).forEach(a => {
+        a.orders = Object.keys(a.deals).length; a.sales = 0; a.whole = 0; a.keys = {};
+        Object.entries(a.deals).forEach(([deal, bonus]) => {
+          const L = lines[deal] || {}, keys = promoLines(deal, bonus);
+          a.keys[deal] = keys; keys.forEach(tv => { a.sales += L[tv]; });
+          a.whole += dealSum(deal);
+        });
+      });
+      // faqat vozvratdan iborat aksiyalar (bonus yoki summa ≤ 0, masalan o'tgan oy aksiyasi qaytarilgan) — ro'yxatga ham, jamiga ham kirmaydi
+      Object.keys(act).forEach(n => { if (act[n].qty <= 0 || act[n].sales <= 0) delete act[n]; });
+      Object.values(act).forEach(a => Object.entries(a.keys).forEach(([deal, keys]) => keys.forEach(tv => (used[deal] = used[deal] || new Set()).add(tv))));
+      const promo = Object.entries(used).reduce((x, [deal, set]) => x + [...set].reduce((y, tv) => y + ((lines[deal] || {})[tv] || 0), 0), 0);
+      const whole = Object.keys(used).reduce((x, deal) => x + dealSum(deal), 0);
+      return { act, total, promo, whole, orders: Object.keys(used).length };
+    };
+    const c = per(K.cur || {}), p = per(K.prev || {});
+    const names = Object.keys(c.act).filter(n => c.act[n].orders > 0)          // faqat shu oy ishlayotgan (faol) aksiyalar
+      .sort((a, b) => (c.act[b].sales || 0) - (c.act[a].sales || 0));
+    const z = { sales: 0, orders: 0, clients: 0, qty: 0, whole: 0 };
+    const line = (n, x, y, kk) => ({ k: kk || '', c: [S(n), N(x.orders), N(x.clients), N(x.qty), N(x.sales, 1), N(y.sales), P(pct(x.sales, y.sales), 1),
+      { v: c.total ? x.sales / c.total * 100 : 0, t: 'sh' }, N(x.qty ? x.sales / x.qty : 0), N(x.whole)] });
+    const rows = names.map(n => line(n, c.act[n], p.act[n] || z));
+    const sum = (o, k) => names.reduce((x, n) => x + ((o.act[n] || {})[k] || 0), 0);
+    rows.push(line('Итого по акциям (без повторов)', { orders: c.orders, clients: sum(c, 'clients'), qty: sum(c, 'qty'), sales: c.promo, whole: c.whole }, { sales: p.promo }, 'sv'));
+    rows.push(line('Остальные продажи', { orders: 0, clients: 0, qty: 0, sales: c.total - c.promo, whole: 0 }, { sales: p.total - p.promo }, 'sv'));
+    rows.push(line('Итого продажи', { orders: 0, clients: 0, qty: 0, sales: c.total, whole: 0 }, { sales: p.total }, 'tot'));
+    rows.slice(-2).forEach(r => { r.c[1] = S(''); r.c[2] = S(''); r.c[3] = S(''); r.c[8] = S(''); r.c[9] = S(''); });
+    const shC = c.total ? c.promo / c.total * 100 : 0, shP = p.total ? p.promo / p.total * 100 : 0;
+    const k = { prC: c.promo, prP: p.promo, allC: c.total, shC, shP, pPr: pct(c.promo, p.promo), n: names.length, best: names[0] || '' };
     const kpi = [
-      ['Продажи по акциям', N(prC, 1), pTxt(k.pPr) + ' к прошлому месяцу* (' + fmt(prP) + ')'],
+      ['Продажи по акциям', N(c.promo, 1), pTxt(k.pPr) + ' к прошлому месяцу* (' + fmt(p.promo) + ')'],
       ['Доля акций в продажах', S(Math.round(shC) + '%', 1), 'прошлый месяц: ' + Math.round(shP) + '%'],
-      ['Без акций', N(allC - prC, 1), pTxt(pct(allC - prC, allP - prP))],
-      ['Активных акций', S(String(names.length), 1), k.best ? 'лидер: ' + k.best : '']];
-    return { k, kpi, tables: [{ id: 'aks', title: 'Эффективность акций', head: ['Акция', 'Продажи', 'Пр. месяц*', 'Δ %', 'Доля', 'Клиентов', 'Заказов'], rows }],
-      note: '* Тот же период прошлого месяца. Сумма — строки заказов с этой акцией (статусы Архив, Доставлен, Отгружен). Клиенты/заказы по акции — сумма по ТП. Фильтр бренда к акциям не применяется.' };
+      ['Заказов с акциями', N(c.orders, 1), 'сумма этих заказов целиком: ' + fmt(c.whole)],
+      ['Бонус выдано, шт', N(sum(c, 'qty'), 1), 'прошлый месяц: ' + fmt(sum(p, 'qty'))],
+      ['Активных акций', S(String(k.n), 1), k.best ? 'лидер: ' + k.best : '']];
+    return { k, kpi, tables: [{ id: 'aks', title: 'Эффективность акций', head: ['Акция', 'Заказов', 'Клиентов', 'Бонус, шт', 'Сумма по акции', 'Пр. месяц*', 'Δ %', 'Доля в продажах', 'Продаж на 1 бонус шт', 'Сумма заказов целиком'], rows }],
+      note: '* Прошлый месяц — столько же рабочих дней (пн–сб). «Сумма по акции» — платные строки тех же товаров, что выданы бонусом по этой акции, в заказах с этой акцией (если таких нет — товары того же бренда). «Сумма заказов целиком» — полная сумма этих заказов со всеми товарами. «Продаж на 1 бонус шт» — сумма по акции на 1 бесплатную штуку. Клиенты по акции — сумма по ТП. Фильтр бренда к акциям не применяется.' };
+  }
+
+  // ------------------------------------------------ 💳 Дебиторка (botdagi KONSIG — naqd, FAMILY; «..._debitor.xlsx» — перечисление)
+  const pcCell = (v, b) => ({ v, t: 'pc', b });
+  function debt(Dd, F) {
+    const items = Dd.items.filter(it => okTp(F, it.tp));
+    const late = c => c.late !== null && c.late !== undefined && c.late > 0;
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); const tm = new Date(t0); tm.setDate(tm.getDate() + 1);
+    const tmS = `${String(tm.getDate()).padStart(2, '0')}.${String(tm.getMonth() + 1).padStart(2, '0')}.${tm.getFullYear()}`;
+    const dueCls = c => (late(c) || c.late === 0 ? 'bad' : c.due === tmS ? 'warn' : '');
+    let nx = 0, pr = 0, lt = 0, ltN = 0, td = 0, tdN = 0, tmw = 0, tmN = 0;
+    items.forEach(it => { nx += it.naxd; pr += it.perech; (it.clients || []).forEach(c => { const sm = c.naxd + c.perech;
+      if (late(c)) { lt += sm; ltN++; } else if (c.late === 0) { td += sm; tdN++; } else if (c.due === tmS) { tmw += sm; tmN++; } }); });
+    const mode = F.dkind || '';
+    const kpi = [
+      ['Дебиторка всего', N(nx + pr, 1), (Dd.dates.naxd ? 'КОНСИГ от ' + Dd.dates.naxd : '') + (Dd.dates.perech ? ' · Перечисл. от ' + Dd.dates.perech : ''), ''],
+      ['Наличные (консигнация)', N(nx, 1), mode === 'naxd' ? '▶ список открыт' : 'FAMILY · нажмите — список', 'naxd'],
+      ['Перечисление', N(pr, 1), mode === 'perech' ? '▶ список открыт' : 'нажмите — список', 'perech'],
+      ['Просрочено', N(lt, 1), ltN + ' клиент.' + (mode === 'late' ? ' ▶ список открыт' : ' · нажмите — список'), 'late'],
+      ['Срок сегодня / завтра', N(td + tmw, 1), `сегодня ${fmt(td)} (${tdN}) · завтра ${fmt(tmw)} (${tmN})`, 'soon']];
+    const tables = [];
+    const q = String(F.q || '').trim().toLowerCase();
+    const all = items.flatMap(it => (it.clients || []).map(c => ({ tp: it.tp, c })));
+    const clientRows = (list, cols) => {
+      const rows = list.map(({ tp, c }) => ({ c: [S(c.name), S(tp)].concat(cols.map(k => N(c[k], k === 'sum'))).concat([{ v: c.due, t: 's', cls: dueCls(c) }, { v: late(c) ? String(c.late) : c.late === 0 ? 'сегодня' : c.due === tmS ? 'завтра' : '', t: 's', cls: dueCls(c) }]) }));
+      rows.push({ k: 'tot', c: [S('Итого · ' + list.length + ' клиент.'), S('')].concat(cols.map(k => N(list.reduce((a2, x2) => a2 + x2.c[k], 0)))).concat([S(''), S('')]) });
+      return rows;
+    };
+    all.forEach(x2 => { x2.c.sum = x2.c.naxd + x2.c.perech; });
+    if (q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      const found = all.filter(({ tp, c }) => words.every(w => (c.name + ' ' + tp).toLowerCase().includes(w))).sort((a2, b2) => b2.c.sum - a2.c.sum);
+      tables.push({ id: 'debtq', title: `Поиск «${F.q.trim()}» — найдено ${found.length}`, head: ['Клиент', 'ТП', 'Наличные', 'Перечисление', 'Всего', 'Срок погашения', 'Дней просрочки'], rows: clientRows(found.slice(0, 300), ['naxd', 'perech', 'sum']) });
+      return { kpi, tables, k: { nx, pr, lt, ltN, td, tmw }, note: 'Поиск по названию клиента (или ТП) среди всех должников.' };
+    }
+    if (mode === 'naxd' || mode === 'perech' || mode === 'late' || mode === 'soon') {
+      const pick = mode === 'naxd' ? (x2 => Math.abs(x2.c.naxd) >= 1) : mode === 'perech' ? (x2 => Math.abs(x2.c.perech) >= 1)
+        : mode === 'late' ? (x2 => late(x2.c)) : (x2 => x2.c.late === 0 || x2.c.due === tmS);
+      const col = mode === 'naxd' ? ['naxd'] : mode === 'perech' ? ['perech'] : ['naxd', 'perech', 'sum'];
+      const list = all.filter(pick).sort((a2, b2) => (mode === 'late' ? (b2.c.late - a2.c.late) : 0) || (b2.c[col[col.length - 1]] - a2.c[col[col.length - 1]]));
+      const ttl = { naxd: 'Наличные (консигнация) — все должники', perech: 'Перечисление — все должники', late: 'Просроченные долги', soon: 'Срок погашения сегодня / завтра' }[mode];
+      const hd = { naxd: ['Наличные'], perech: ['Перечисление'] }[mode] || ['Наличные', 'Перечисление', 'Всего'];
+      tables.push({ id: 'debtkind', title: ttl, head: ['Клиент', 'ТП'].concat(hd).concat(['Срок погашения', 'Дней просрочки']), rows: clientRows(list, col) });
+      return { kpi, tables, k: { nx, pr, lt, ltN, td, tmw }, note: 'Нажмите на ту же карточку ещё раз — вернуться к таблице по ТП.' };
+    }
+    if (!F.tp) {
+      const rows = [];
+      const line = (n, a, kk, tp) => ({ k: kk || '', key: tp ? { tp } : null, c: [S(n), N(a[0]), N(a[1]), N(a[0] + a[1], 1), N(a[2]), S(String(a[3] || '')), S(String(a[4] || ''))] });
+      const agg = list => list.reduce((acc, it) => { const cl = it.clients || []; acc[0] += it.naxd; acc[1] += it.perech;
+        acc[2] += cl.filter(late).reduce((x, c) => x + c.naxd + c.perech, 0); acc[3] += cl.filter(late).length; acc[4] += cl.length; return acc; }, [0, 0, 0, 0, 0]);
+      TEAMS.forEach(tmn => { const list = items.filter(it => (it.team || team(it.tp)) === tmn); if (!list.length) return;
+        list.forEach(it => rows.push(line(it.tp, agg([it]), '', it.tp)));
+        rows.push(line(tmn, agg(list), 'sv')); });
+      rows.push(line('Итого', agg(items), 'tot'));
+      tables.push({ id: 'debttp', title: 'Дебиторка по ТП', head: ['ТП', 'Наличные', 'Перечисление', 'Всего', 'Просрочено', 'Клиентов просроч.', 'Клиентов'], rows });
+      const lateList = items.flatMap(it => (it.clients || []).filter(c => late(c) || c.late === 0 || c.due === tmS).map(c => ({ tp: it.tp, c })))
+        .sort((x, y) => ((y.c.late ?? -1) - (x.c.late ?? -1)) || (y.c.naxd + y.c.perech - x.c.naxd - x.c.perech));
+      tables.push({ id: 'debtlate', title: 'Просрочено и срок сегодня / завтра', head: ['Клиент', 'ТП', 'Наличные', 'Перечисление', 'Срок погашения', 'Дней просрочки'],
+        rows: lateList.slice(0, 300).map(({ tp, c }) => ({ c: [S(c.name), S(tp), N(c.naxd), N(c.perech), { v: c.due, t: 's', cls: dueCls(c) }, { v: late(c) ? String(c.late) : c.late === 0 ? 'сегодня' : 'завтра', t: 's', cls: dueCls(c) }] })) });
+    } else {
+      const it = items[0];
+      const cl = it ? it.clients || [] : [];
+      const rows = cl.map(c => ({ c: [S(c.name), N(c.naxd), N(c.perech), N(c.naxd + c.perech, 1), { v: c.due, t: 's', cls: dueCls(c) }, { v: late(c) ? String(c.late) : '', t: 's', cls: dueCls(c) }] }));
+      rows.push({ k: 'tot', c: [S('Итого'), N(it ? it.naxd : 0), N(it ? it.perech : 0), N(it ? it.naxd + it.perech : 0), S(''), S('')] });
+      tables.push({ id: 'debtcl', title: 'Клиенты ' + F.tp, head: ['Клиент', 'Наличные', 'Перечисление', 'Всего', 'Срок погашения', 'Дней просрочки'], rows });
+    }
+    return { kpi, tables, k: { nx, pr, lt, ltN, td, tmw }, note: 'Наличные — из последнего файла КОНСИГ (группа FAMILY), перечисление — из последнего «…_debitor.xlsx» в группе OTCHOTI. Красным — срок сегодня или просрочен, жёлтым — завтра. Нажмите на ТП — список клиентов.' };
+  }
+
+  // ------------------------------------------------ 🧊 Сканинг ХО (botdagi scan.compute — Smartup dan)
+  function scan(Sd, F) {
+    const ag = Sd.agents.filter(a => okTp(F, a.zone));
+    const tot = ag.reduce((x, a) => x + a.total, 0), sc = ag.reduce((x, a) => x + a.scanned, 0);
+    const p = (s1, t1) => (t1 ? s1 / t1 * 100 : 0);
+    const kpi = [
+      ['Сканинг ХО · ' + (Sd.month || ''), pcCell(p(sc, tot), 1), `${fmt(sc)} из ${fmt(tot)} холодильников`],
+      ['Холодильников (ХО)', N(tot, 1), ''],
+      ['Отсканировано', N(sc, 1), ''],
+      ['Осталось', N(tot - sc, 1), F.smode === 'miss' ? '▶ список открыт' : 'не отсканировано · нажмите — список', 'miss']];
+    const tables = [];
+    const q = String(F.q || '').trim().toLowerCase();
+    if (F.smode === 'miss' || q) {
+      const words = q.split(/\s+/).filter(Boolean);
+      const list = ag.flatMap(a => (a.missing || []).map(m => ({ tp: a.zone, sv: a.sv, m })))
+        .filter(x => !words.length || words.every(w => (x.m.name + ' ' + (x.m.serial || '') + ' ' + x.tp).toLowerCase().includes(w)))
+        .sort((x, y) => tpCmp(x.tp, y.tp) || x.m.name.localeCompare(y.m.name));
+      const rows = list.map(x => ({ c: [S(x.m.name), S(x.tp), S(x.sv || ''), S(x.m.serial || '')] }));
+      rows.push({ k: 'tot', c: [S('Итого · ' + list.length + ' ХО'), S(''), S(''), S('')] });
+      tables.push({ id: 'scanall', title: q ? `Поиск «${F.q.trim()}» среди неотсканированных — ${list.length}` : `Не отсканированы — ${list.length} ХО`, head: ['Клиент', 'ТП', 'Супервайзер', 'Серийный номер'], rows });
+      return { kpi, tables, k: { tot, sc, pct: p(sc, tot) }, note: 'Нажмите на карточку «Осталось» ещё раз — вернуться к таблице по агентам.' };
+    }
+    if (!F.tp) {
+      const rows = [];
+      const line = (n, svn, t1, s1, kk, tp) => ({ k: kk || '', key: tp ? { tp } : null, c: [S(n), S(svn), N(t1), N(s1), N(t1 - s1, 1), pcCell(p(s1, t1), 1)] });
+      TEAMS.forEach(tm => { const list = ag.filter(a => (a.team || team(a.zone)) === tm).sort((x, y) => tpCmp(x.zone, y.zone)); if (!list.length) return;
+        list.forEach(a => rows.push(line(a.zone, a.sv, a.total, a.scanned, '', a.zone)));
+        rows.push(line(tm, '', list.reduce((x, a) => x + a.total, 0), list.reduce((x, a) => x + a.scanned, 0), 'sv')); });
+      rows.push(line('Итого', '', tot, sc, 'tot'));
+      tables.push({ id: 'scantp', title: 'По агентам', head: ['ТП', 'Супервайзер', 'ХО', 'Сканировано', 'Осталось', '%'], rows });
+      const sups = (Sd.supervisors || []).filter(x => !F.team || x.team === F.team);
+      if (sups.length) tables.push({ id: 'scansv', title: 'По супервайзерам', head: ['Супервайзер', 'Руководитель', 'ХО', 'Сканировано', 'Осталось', '%'],
+        rows: sups.map(x => ({ c: [S(x.name), S(x.manager || ''), N(x.total), N(x.scanned), N(x.total - x.scanned, 1), pcCell(p(x.scanned, x.total), 1)] }))
+          .concat([{ k: 'tot', c: [S('Итого'), S(''), N(sups.reduce((a, x) => a + x.total, 0)), N(sups.reduce((a, x) => a + x.scanned, 0)), N(sups.reduce((a, x) => a + x.total - x.scanned, 0)), pcCell(p(sups.reduce((a, x) => a + x.scanned, 0), sups.reduce((a, x) => a + x.total, 0)))] }]) });
+    } else {
+      const a = ag[0], miss = a ? a.missing || [] : [];
+      tables.push({ id: 'scanmiss', title: `Не отсканированы — ${F.tp} (${miss.length})`, head: ['Клиент', 'Серийный номер'], rows: miss.map(m => ({ c: [S(m.name), S(m.serial || '')] })) });
+    }
+    return { kpi, tables, k: { tot, sc, pct: p(sc, tot) }, note: 'Цвет %: до 50% — красный, до 80% — жёлтый, выше — зелёный. Нажмите на ТП — список неотсканированных ХО.' };
+  }
+
+  // ------------------------------------------------ 📊 Sales (План DF / Sales Drinkss) — botdan: plan / fakt / Index / Projection
+  // Rang qoidasi: Index va Projection — ≥80% yashil, 70–79% sariq, <70% qizil (faqat shrift rangi); SV va Manager qatorlari bo'yalmaydi
+  function plan(Pd, F) {
+    const blocks = Pd.blocks.map(bl => {
+      let rows = bl.rows;
+      if (F.tp) rows = rows.filter(r => r.code === F.tp);
+      else if (F.team) rows = rows.filter(r => r.team === F.team && r.kind !== 'total');
+      const head = ['Code SR', 'Full name'], heads2 = [];
+      bl.groups.forEach(g => g.heads.forEach(h => { head.push(g.name + ' · ' + h); heads2.push([g.name, h, g.int]); }));
+      const out = rows.map(r => {
+        const k = r.kind === 'total' ? 'tot' : r.kind === 'sv' ? 'sv' : '';
+        const cells = [S(r.code), S(r.name || '')];
+        r.cells.forEach((c, i) => cells.push(!c ? S('—') : 'p' in c ? { v: c.p * 100, t: 'kp', paint: r.kind === 'tp' } : N(c.n)));
+        return { k, key: r.kind === 'tp' ? { tp: r.code } : null, c: cells };
+      });
+      return { groups: bl.groups, head, rows: out };
+    }).filter(b => b.rows.length);
+    const kpi = [
+      ['Sales · ' + (Pd.month || ''), S(`${Pd.days[1]} из ${Pd.days[0]}`, 1), 'рабочих дней отработано'],
+      ['Осталось рабочих дней', S(String(Pd.days[2]), 1), '']];
+    return { blocks, kpi, note: (Pd.note ? Pd.note + ' ' : '') + 'Index / Projection: ≥80% — зелёный, 70–79% — жёлтый, <70% — красный. SV — команда, Manager — итого. Нажмите на ТП — только его строка.' };
   }
 
   // ------------------------------------------------ 🤖 AI uchun qisqa matn
-  function summary(F, s, a, k) {
+  function summary(F, s, a, k, x) {
+    x = x || {};
     const L = [];
     const flt = [F.tp, F.team, F.brand].filter(Boolean).join(', ') || 'вся компания';
     L.push(`Фильтр: ${flt}. Сегодня ${s ? s.k.wdDone + '-й из ' + s.k.wdTotal + ' рабочих дней месяца (' + s.k.mName + ')' : ''}.`);
@@ -1777,7 +1948,12 @@ const ANC = (() => {
       a.tables[0].rows.forEach(r => L.push('АКБ ' + r.c.map(x => x.t === 'p' ? pTxt(x.v) : x.t === 's' ? x.v : fmt(x.v)).join(' | '))); }
     if (k) { L.push(`АКЦИИ: продажи по акциям ${fmt(k.k.prC)} (${pTxt(k.k.pPr)}), доля ${Math.round(k.k.shC)}% (прошлый месяц ${Math.round(k.k.shP)}%).`);
       k.tables[0].rows.slice(0, 25).forEach(r => L.push('Акция ' + r.c.map(x => x.t === 'p' ? pTxt(x.v) : x.t === 'sh' ? Math.round(x.v) + '%' : x.t === 's' ? x.v : fmt(x.v)).join(' | '))); }
-    return L.join('\n').slice(0, 14000);
+    if (x.d) { L.push(`ДЕБИТОРКА: наличные ${fmt(x.d.k.nx)}, перечисление ${fmt(x.d.k.pr)}, просрочено ${fmt(x.d.k.lt)} (${x.d.k.ltN} клиентов), срок сегодня ${fmt(x.d.k.td)}, завтра ${fmt(x.d.k.tmw)}.`);
+      x.d.tables[0].rows.forEach(r => L.push('Долг ' + r.c.map(c => c.t === 's' ? c.v : fmt(c.v)).join(' | '))); }
+    if (x.c) { L.push(`СКАНИНГ ХО: ${Math.round(x.c.k.pct)}% (${fmt(x.c.k.sc)} из ${fmt(x.c.k.tot)}).`);
+      x.c.tables[0].rows.forEach(r => L.push('Скан ' + r.c.map(c => c.t === 's' ? c.v : c.t === 'pc' ? Math.round(c.v) + '%' : fmt(c.v)).join(' | '))); }
+    if (x.pl) x.pl.blocks.forEach(b => { L.push('SALES ПЛАН/ФАКТ [' + b.head.join(' | ') + ']:'); b.rows.forEach(r => L.push(r.c.map(c => c.t === 's' ? c.v : c.t === 'kp' ? Math.round(c.v) + '%' : fmt(c.v)).join(' | '))); });
+    return L.join('\n').slice(0, 18000);
   }
 
   // ------------------------------------------------ 📥 XLSX (kutubxonasiz: haqiqiy .xlsx, yashil sarlavha, to'q sariq Итого)
@@ -1837,7 +2013,7 @@ const ANC = (() => {
             if (x.t === 'n') return cell(i, x.v, tot ? 5 : sv ? 7 : 2, 'n');
             if (x.t === 'd') return cell(i, x.v, tot ? 5 : sv ? 7 : 13, 'n');
             if (x.t === 'p') return x.v === null || x.v === undefined ? cell(i, '—', tot ? 4 : sv ? 6 : 1, 's') : cell(i, x.v / 100, tot ? 10 : sv ? 11 : 8, 'f');
-            if (x.t === 'sh') return cell(i, (x.v || 0) / 100, tot ? 15 : sv ? 16 : 14, 'f');
+            if (x.t === 'sh' || x.t === 'pc' || x.t === 'kp') return cell(i, (x.v || 0) / 100, tot ? 15 : sv ? 16 : 14, 'f');
             return cell(i, x.v, tot ? 4 : sv ? 6 : 1, 's');
           }));
         });
@@ -1860,7 +2036,8 @@ const ANC = (() => {
     return zip(files);
   }
   // Excel kitobi: yuklangan bo'limlar
-  function book(F, s, a, k, ai) {
+  function book(F, s, a, k, ai, x) {
+    x = x || {};
     const flt = [F.tp, F.team, F.brand].filter(Boolean).join(' · ') || 'Вся компания';
     const kb = (title, kpi) => ({ title, head: ['Показатель', 'Значение', 'Комментарий'], rows: kpi.map(([t, v, c]) => ({ c: [S(t), v.t === 'p' ? P(v.v) : v, S(c)] })) });
     const sheets = [];
@@ -1872,6 +2049,9 @@ const ANC = (() => {
     }
     if (a) sheets.push({ name: 'АКБ', blocks: [kb('АКБ · ' + flt, a.kpi), { title: a.tables[0].title, head: a.tables[0].head, rows: a.tables[0].rows, note: a.note }] });
     if (k) sheets.push({ name: 'Акции', blocks: [kb('Акции · ' + flt, k.kpi), { title: k.tables[0].title, head: k.tables[0].head, rows: k.tables[0].rows, note: k.note }] });
+    if (x.pl) sheets.push({ name: 'Sales план', blocks: x.pl.blocks.map((b, i) => ({ title: i ? 'Sales (продолжение)' : 'Sales · план / факт · ' + flt, head: b.head, rows: b.rows, note: i === x.pl.blocks.length - 1 ? x.pl.note : '' })) });
+    if (x.d) sheets.push({ name: 'Дебиторка', blocks: [kb('Дебиторка · ' + flt, x.d.kpi)].concat(x.d.tables.map((t, i, ar) => ({ title: t.title, head: t.head, rows: t.rows, note: i === ar.length - 1 ? x.d.note : '' }))) });
+    if (x.c) sheets.push({ name: 'Сканинг ХО', blocks: [kb('Сканинг ХО · ' + flt, x.c.kpi)].concat(x.c.tables.map(t => ({ title: t.title, head: t.head, rows: t.rows }))) });
     if (ai) sheets.unshift({ name: 'AI xulosa', blocks: [{ title: 'AI xulosa · ' + flt, head: ['Xulosa'], rows: ai.replace(/\*\*/g, '').split('\n').filter(x => x.trim()).map(x => ({ c: [S(x)] })) }] });
     return xlsx(sheets);
   }
@@ -1883,9 +2063,12 @@ const ANC = (() => {
     if (x.t === 'd') return `<td class="${plain ? '' : x.v >= 0 ? 'ok' : 'bad'}"><b>${x.v > 0 ? '+' : ''}${fmt(x.v)}</b></td>`;
     if (x.t === 'p') return `<td class="${plain ? '' : pCls(x.v)}">${x.b ? '<b>' + pTxt(x.v) + '</b>' : pTxt(x.v)}</td>`;
     if (x.t === 'sh') return `<td>${Math.round(x.v || 0)}%</td>`;
+    if (x.t === 'kp') { const c = !x.paint ? '' : x.v >= 80 ? 'ok' : x.v >= 70 ? 'warn' : 'bad'; return `<td class="${c}"><b>${Math.round(x.v || 0)}%</b></td>`; }
+    if (x.t === 'pc') { const c = x.v <= 50 ? 'bad' : x.v <= 80 ? 'warn' : 'ok'; return `<td class="${c}"><b>${Math.round(x.v || 0)}%</b></td>`; }
+    if (x.cls) return `<td class="l ${x.cls}"><b>${esc(x.v)}</b></td>`;
     return `<td class="l">${esc(x.v)}</td>`;
   }
-  return { TEAMS, RU_M, RU_MN, esc, fmt, mln, pct, pTxt, pCls, team, tpCmp, sales, akb, aks, summary, xlsx, book, cellHtml };
+  return { TEAMS, RU_M, RU_MN, esc, fmt, mln, pct, pTxt, pCls, team, tpCmp, sales, akb, aks, debt, scan, plan, summary, xlsx, book, cellHtml };
 })();
 
 // ---------------------------------------------------------------- 📈 Аналитика продаж (только владелец): Продажи · АКБ · Акции, Excel, AI
