@@ -351,7 +351,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261205-1525';
+const APP_VER = '20261208-1300';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -499,6 +499,11 @@ async function home(force) {
       const b = $(`<button class="${i === 3 ? 'pr' : ''}"><i>${IC2[ic] || IC[ic]}</i>${t}</button>`); b.onclick = f; qa.appendChild(b);
     });
     app.appendChild(qa);
+  }
+  if (sections.includes('analitika')) {
+    const ac = $(`<div class="card" style="display:flex;align-items:center;gap:12px;cursor:pointer;margin-top:12px"><div style="width:46px;height:46px;border-radius:14px;background:#E8EEFD;color:#2F5BEA;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg></div>
+      <div style="flex:1;min-width:0"><b>Аналитика продаж</b><div style="color:var(--muted);font-size:13px">Динамика, бренды, ТП, товары · прогноз</div></div>${IC2.chev}</div>`);
+    ac.onclick = () => anView(); app.appendChild(ac);
   }
   const debtCard = sections.includes('debt') ? { querySelector: () => ({}) } : null;   // Отчёты — endi faqat «Разделы» menyusida
   app.appendChild($('<div class="brand"><div class="bl">DF</div><div class="bt">Ташкент</div><div class="bs">Drinks Freshness</div></div>'));
@@ -736,6 +741,7 @@ const IC = {
 function activeTab() {
   if (view === 'ai') return 'ai';
   if (view === 'orders' || view === 'nak') return 'orders';
+  if (view === 'an') return 'burger';
   if (view === 'akt' || view === 'route' || view === 'route2' || view === 'kons' || view === 'ai' || ['scan', 'scanzone', 'sales'].includes(view)) return 'burger';
   if (view === 'mgr' || view === 'mgr2' || view === 'mgr3') return mgrTab === 'clients' ? 'clients' : 'dash';
   return 'home';
@@ -770,6 +776,7 @@ function sync() {
   else if (['sales', 'debt', 'debttp', 'scan', 'scanzone'].includes(view)) show(view === 'debttp' ? 'debt' : view === 'scanzone' ? 'scan' : view, false, true);
   else if (view === 'route' || view === 'route2') loadRoute(true);
   else if (view === 'kons') konsRun(true);
+  else if (view === 'an') anView(true);
   else if (view === 'orders') { O = oDefault(); Osel.clear(); ordersLoad(true); }
   else if (view === 'akt') aktReset();
   else if (view === 'ai') aiView(true);
@@ -1612,13 +1619,200 @@ function gpsMap(wrapM, zs) {
   }, 60);
 }
 
+// ---------------------------------------------------------------- 📈 Аналитика продаж (только владелец)
+const AN_C = { cur: '#2F5BEA', prev: '#D9822B' };
+const AN_TEAMS = ['SV 8', 'SV 11', 'SV 13', 'OPT / EDU', 'Прочие'];
+let AN = { team: '', brand: '', tp: '' };
+const anPct = (a, b) => (b ? (a / b - 1) * 100 : null);
+const anPctTxt = (p) => (p === null ? '—' : (p > 0 ? '+' : '') + p.toFixed(1).replace('.', ',') + '%');
+const anPctCls = (p) => (p === null ? '' : p >= 0 ? 'ok' : 'bad');
+async function anView(force) {
+  view = 'an'; back(true); backTo = null;
+  if (!state.an || force) {
+    loading(force ? 'Обновляю данные из Smartup…' : 'Собираю аналитику из Smartup… (первый раз до 2–3 минут)');
+    try { state.an = await api('analitika', force); } catch (e) { fail(e); return; }
+  }
+  drawAn();
+}
+function anRows(rows, tpIdx) {                       // rows: [tp, brend, sum, qty] — filtr qo'llanadi
+  const d = state.an.data;
+  return rows.filter((r) => (!AN.tp || r[0] === AN.tp) && (!AN.team || d.teams[r[0]] === AN.team) && (!AN.brand || r[1] === AN.brand));
+}
+const anSum = (rows) => rows.reduce((a, r) => a + r[2], 0);
+function drawAn() {
+  const it = state.an, d = it.data;
+  const filt = [AN.tp, AN.team, AN.brand].filter(Boolean).join(' · ') || 'Вся компания';
+  app.replaceChildren(header('Аналитика', `${filt} · ${it.updated}`, () => anView(true)));
+  // --- filtrlar
+  const f = $('<div></div>');
+  const chipRow = (items, cur, set) => {
+    const w = $('<div class="chips"></div>');
+    items.forEach(([k, t]) => { const b = $(`<button class="chip ${cur === k ? 'on' : ''}">${esc(t)}</button>`); b.onclick = () => { set(k); const y = window.scrollY; drawAn(); window.scrollTo(0, y); }; w.appendChild(b); });
+    f.appendChild(w);
+  };
+  if (AN.tp) chipRow([['', `${AN.tp} ✕`]], 'x', () => { AN.tp = ''; });
+  else chipRow([['', 'Все команды']].concat(AN_TEAMS.filter((t) => Object.values(d.teams).includes(t)).map((t) => [t, t])), AN.team, (k) => { AN.team = k; });
+  chipRow([['', 'Все бренды']].concat(d.brands.map((b) => [b, b])), AN.brand, (k) => { AN.brand = k; });
+  app.appendChild(f);
+  // --- asosiy raqamlar
+  const days = d.days, curYm = d.month, prevYm = d.prev.from.slice(0, 7);
+  const dayKeys = Object.keys(days).sort();
+  const curDays = dayKeys.filter((k) => k.startsWith(curYm)), prevDays = dayKeys.filter((k) => k.startsWith(prevYm));
+  const sumDays = (keys) => keys.reduce((a, k) => a + anSum(anRows(days[k])), 0);
+  const fact = sumDays(curDays);
+  const prevSame = sumDays(prevDays.filter((k) => k <= d.prev.to));
+  const ly = anSum(anRows(d.ly.rows));
+  const proj = d.wd_done ? fact / d.wd_done * d.wd_total : 0;
+  const prevFull = anSum(anRows((d.months[d.months.length - 2] || { rows: [] }).rows));
+  const perDay = d.wd_done ? fact / d.wd_done : 0;
+  const pM = anPct(fact, prevSame), pY = anPct(fact, ly), pP = anPct(proj, prevFull);
+  app.appendChild($(`<div class="card"><div class="lbl" style="color:var(--muted);font-size:13px">Факт за ${['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'][+curYm.slice(5) - 1]} · ${d.wd_done} из ${d.wd_total} раб. дней</div>
+    <div class="big"><div class="n" style="font-size:32px">${fmt(fact)}</div><div class="s">сум</div></div>
+    <div class="kv">
+      <div>К прошлому месяцу (тот же период)</div><div class="${anPctCls(pM)}">${anPctTxt(pM)}</div>
+      <div>К прошлому году (тот же период)</div><div class="${anPctCls(pY)}">${ly ? anPctTxt(pY) : '—'}</div>
+      <div>Прогноз на конец месяца</div><div>${fmt(proj)}</div>
+      <div>Прогноз к прошлому месяцу (весь)</div><div class="${anPctCls(pP)}">${anPctTxt(pP)}</div>
+      <div>В среднем за рабочий день</div><div>${fmt(perDay)}</div>
+    </div></div>`));
+  // --- 1) kunlar bo'yicha yig'ma chiziq: joriy oy va o'tgan oy
+  app.appendChild($('<h3 class="tt">Накопительно по дням</h3>'));
+  const cum = (keys) => { let s = 0; return keys.map((k) => { s += anSum(anRows(days[k])); return { day: +k.slice(8), v: s, d: anSum(anRows(days[k])), k }; }); };
+  app.appendChild(anLine(cum(curDays), cum(prevDays), proj));
+  // --- 2) oylar bo'yicha ustunlar
+  app.appendChild($('<h3 class="tt">По месяцам (13 месяцев)</h3>'));
+  const ms = d.months.map((m, i) => ({ label: m.label, v: anSum(anRows(m.rows)), cur: i === d.months.length - 1 }));
+  app.appendChild(anBars(ms, proj));
+  // --- 3) brendlar
+  const brandTab = (title, keyIdx, names) => {
+    const cur = {}, prev = {};
+    curDays.forEach((k) => anRows(days[k]).forEach((r) => { cur[r[keyIdx]] = (cur[r[keyIdx]] || 0) + r[2]; }));
+    prevDays.filter((k) => k <= d.prev.to).forEach((k) => anRows(days[k]).forEach((r) => { prev[r[keyIdx]] = (prev[r[keyIdx]] || 0) + r[2]; }));
+    return { cur, prev };
+  };
+  const B = brandTab('Бренды', 1);
+  const bNames = Object.keys(Object.assign({}, B.cur, B.prev)).sort((a, b) => (B.cur[b] || 0) - (B.cur[a] || 0));
+  app.appendChild($('<h3 class="tt">Бренды</h3>'));
+  let html = '<thead><tr><th class="sk">Бренд</th><th>Факт</th><th>Пр. месяц*</th><th>Δ %</th><th>Доля</th><th>Прогноз</th></tr></thead><tbody>';
+  bNames.forEach((n) => {
+    const c = B.cur[n] || 0, p = B.prev[n] || 0, q = anPct(c, p);
+    html += `<tr class="tap" data-b="${esc(n)}"><td class="sk cn">${esc(n)}</td><td><b>${fmt(c)}</b></td><td>${fmt(p)}</td><td class="${anPctCls(q)}"><b>${anPctTxt(q)}</b></td><td>${fact ? (c / fact * 100).toFixed(1).replace('.', ',') : 0}%</td><td>${fmt(d.wd_done ? c / d.wd_done * d.wd_total : 0)}</td></tr>`;
+  });
+  html += `<tr class="tot"><td class="sk">Итого</td><td>${fmt(fact)}</td><td>${fmt(prevSame)}</td><td>${anPctTxt(pM)}</td><td>100%</td><td>${fmt(proj)}</td></tr></tbody>`;
+  const bt = tableBox(html);
+  bt.querySelectorAll('tr[data-b]').forEach((tr) => { tr.onclick = () => { AN.brand = AN.brand === tr.dataset.b ? '' : tr.dataset.b; window.scrollTo(0, 0); drawAn(); }; });
+  app.appendChild(bt);
+  // --- 4) TP lar (jamoa bo'yicha)
+  if (!AN.tp) {
+    const T = brandTab('ТП', 0);
+    const tps = Object.keys(Object.assign({}, T.cur, T.prev)).filter((t) => !AN.team || d.teams[t] === AN.team);
+    app.appendChild($('<h3 class="tt">Торговые представители</h3>'));
+    let h = '<thead><tr><th class="sk">ТП</th><th>Факт</th><th>Пр. месяц*</th><th>Δ %</th><th>Прогноз</th><th>В день</th></tr></thead><tbody>';
+    const line = (name, c, p, cls, tp) => { const q = anPct(c, p); return `<tr class="${cls}"${tp ? ` data-tp="${esc(tp)}"` : ''}><td class="sk cn">${esc(name)}</td><td><b>${fmt(c)}</b></td><td>${fmt(p)}</td><td class="${cls === 'tap' ? anPctCls(q) : ''}"><b>${anPctTxt(q)}</b></td><td>${fmt(d.wd_done ? c / d.wd_done * d.wd_total : 0)}</td><td>${fmt(d.wd_done ? c / d.wd_done : 0)}</td></tr>`; };
+    AN_TEAMS.forEach((team) => {
+      const list = tps.filter((t) => (d.teams[t] || 'Прочие') === team).sort(zoneCmp);
+      if (!list.length) return;
+      list.forEach((t) => { h += line(t, T.cur[t] || 0, T.prev[t] || 0, 'tap', t); });
+      h += line(team, list.reduce((a, t) => a + (T.cur[t] || 0), 0), list.reduce((a, t) => a + (T.prev[t] || 0), 0), 'sv');
+    });
+    h += line('Итого', fact, prevSame, 'tot') + '</tbody>';
+    const tt = tableBox(h);
+    tt.querySelectorAll('tr[data-tp]').forEach((tr) => { tr.onclick = () => { AN.tp = tr.dataset.tp; window.scrollTo(0, 0); drawAn(); }; });
+    app.appendChild(tt);
+  }
+  // --- 5) SKU: o'sish va tushish (kompaniya bo'yicha, brend filtri bilan)
+  const sk = {};
+  d.sku_cur.forEach((r) => { if (!AN.brand || r[0] === AN.brand) (sk[r[1]] = sk[r[1]] || [r[0], 0, 0])[1] += r[2]; });
+  d.sku_prev.forEach((r) => { if (!AN.brand || r[0] === AN.brand) (sk[r[1]] = sk[r[1]] || [r[0], 0, 0])[2] += r[2]; });
+  const skl = Object.entries(sk).map(([n, [b, c, p]]) => ({ n, c, p, dlt: c - p }));
+  const skTab = (title, list) => {
+    if (!list.length) return;
+    app.appendChild($(`<h3 class="tt">${title}</h3>`));
+    let h = '<thead><tr><th class="sk">Товар</th><th>Факт</th><th>Пр. месяц*</th><th>Разница</th><th>Δ %</th></tr></thead><tbody>';
+    list.forEach((r) => { const q = anPct(r.c, r.p); h += `<tr><td class="sk cn">${esc(r.n)}</td><td><b>${fmt(r.c)}</b></td><td>${fmt(r.p)}</td><td class="${r.dlt >= 0 ? 'ok' : 'bad'}"><b>${r.dlt > 0 ? '+' : ''}${fmt(r.dlt)}</b></td><td>${anPctTxt(q)}</td></tr>`; });
+    app.appendChild(tableBox(h + '</tbody>'));
+  };
+  skTab('Товары: рост (топ-10)', skl.filter((r) => r.dlt > 0).sort((a, b) => b.dlt - a.dlt).slice(0, 10));
+  skTab('Товары: падение (топ-10)', skl.filter((r) => r.dlt < 0).sort((a, b) => a.dlt - b.dlt).slice(0, 10));
+  if (AN.tp || AN.team) app.appendChild($('<div class="note">Блок «Товары» — по всей компании (фильтр по бренду учитывается).</div>'));
+  app.appendChild($(`<div class="note">* Прошлый месяц — тот же период: ${d.prev.from.split('-').reverse().join('.')} – ${d.prev.to.split('-').reverse().join('.')}. Продажи — статусы Архив, Доставлен, Отгружен, по дате доставки. Прогноз — по рабочим дням (пн–сб). Нажмите на ТП или бренд — фильтр.</div>`));
+  if (d.errors && d.errors.length) app.appendChild($(`<div class="note bad">Часть данных не загрузилась: ${esc(d.errors.join('; '))}</div>`));
+  tabbar();
+}
+function anTip(box) {
+  const tip = $('<div style="position:absolute;pointer-events:none;background:#0F1B3D;color:#fff;font-size:12px;padding:6px 8px;border-radius:8px;white-space:nowrap;display:none;z-index:5"></div>');
+  box.appendChild(tip);
+  return (html, x, y) => { if (!html) { tip.style.display = 'none'; return; } tip.innerHTML = html; tip.style.display = 'block';
+    const w = box.clientWidth, tw = tip.offsetWidth; tip.style.left = Math.max(4, Math.min(w - tw - 4, x - tw / 2)) + 'px'; tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + 'px'; };
+}
+function anLine(cur, prev, proj) {
+  const W = 600, H = 230, L = 8, R = 60, T = 14, Bm = 24;
+  const box = $(`<div class="card" style="position:relative;padding:12px 10px 8px"></div>`);
+  const maxV = Math.max(1, ...cur.map((p) => p.v), ...prev.map((p) => p.v), proj || 0);
+  const x = (day) => L + (day - 1) / 30 * (W - L - R), y = (v) => T + (1 - v / maxV) * (H - T - Bm);
+  const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + x(p.day).toFixed(1) + ',' + y(p.v).toFixed(1)).join('');
+  const grid = [0.25, 0.5, 0.75, 1].map((g) => `<line x1="${L}" x2="${W - R}" y1="${y(maxV * g)}" y2="${y(maxV * g)}" stroke="rgba(127,127,127,.18)"/><text x="${W - R + 6}" y="${y(maxV * g) + 4}" font-size="11" fill="#6B7280">${mln(maxV * g)}</text>`).join('');
+  const ticks = [1, 5, 10, 15, 20, 25, 31].map((t) => `<text x="${x(t)}" y="${H - 6}" font-size="11" fill="#6B7280" text-anchor="middle">${t}</text>`).join('');
+  const lc = cur[cur.length - 1], lp = prev[prev.length - 1];
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:pan-y">
+    ${grid}<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(127,127,127,.35)"/>${ticks}
+    <path d="${path(prev)}" fill="none" stroke="${AN_C.prev}" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="${path(cur)}" fill="none" stroke="${AN_C.cur}" stroke-width="2.5"/>
+    ${lc ? `<circle cx="${x(lc.day)}" cy="${y(lc.v)}" r="4.5" fill="${AN_C.cur}" stroke="#fff" stroke-width="2"/>` : ''}
+    ${lp ? `<text x="${x(lp.day) + 4}" y="${y(lp.v) - 6}" font-size="11" fill="#111827" text-anchor="end">${mln(lp.v)}</text>` : ''}
+    ${lc ? `<text x="${x(lc.day)}" y="${y(lc.v) - 9}" font-size="12" font-weight="700" fill="#111827" text-anchor="middle">${mln(lc.v)}</text>` : ''}
+    <line class="cx" x1="0" x2="0" y1="${T}" y2="${H - Bm}" stroke="#111827" stroke-opacity=".35" style="display:none"/>
+    <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" class="hit"/></svg>`;
+  box.appendChild($(`<div style="display:flex;gap:14px;font-size:12px;color:#374151;margin:0 4px 6px"><span><i style="display:inline-block;width:16px;height:3px;background:${AN_C.cur};vertical-align:middle;margin-right:5px"></i>Этот месяц</span><span><i style="display:inline-block;width:16px;height:0;border-top:2px dashed ${AN_C.prev};vertical-align:middle;margin-right:5px"></i>Прошлый месяц</span></div>`));
+  const s = $(svg); box.appendChild(s);
+  const tip = anTip(box), cx = s.querySelector('.cx');
+  const move = (ev) => {
+    const r = s.getBoundingClientRect(), px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) / r.width * W;
+    const day = Math.max(1, Math.min(31, Math.round((px - L) / (W - L - R) * 30 + 1)));
+    const c = cur.find((p) => p.day === day), p = prev.find((q) => q.day === day);
+    if (!c && !p) { tip(''); cx.style.display = 'none'; return; }
+    cx.setAttribute('x1', x(day)); cx.setAttribute('x2', x(day)); cx.style.display = '';
+    tip(`<b>${day}-е число</b><br>Этот месяц: ${c ? fmt(c.v) + ' (день ' + fmt(c.d) + ')' : '—'}<br>Прошлый: ${p ? fmt(p.v) + ' (день ' + fmt(p.d) + ')' : '—'}`, x(day) / W * box.clientWidth, y(Math.max(c ? c.v : 0, p ? p.v : 0)) / H * s.clientHeight + 30);
+  };
+  const hit = s.querySelector('.hit');
+  hit.addEventListener('mousemove', move); hit.addEventListener('touchstart', move, { passive: true }); hit.addEventListener('touchmove', move, { passive: true });
+  hit.addEventListener('mouseleave', () => { tip(''); cx.style.display = 'none'; });
+  return box;
+}
+function anBars(ms, proj) {
+  const W = 600, H = 220, L = 6, R = 6, T = 22, Bm = 24, n = ms.length;
+  const maxV = Math.max(1, ...ms.map((m) => m.v), proj || 0);
+  const bw = (W - L - R) / n, y = (v) => T + (1 - v / maxV) * (H - T - Bm);
+  const r4 = (x0, y0, w, h) => h <= 0 ? '' : `M${x0},${y0 + h}V${y0 + Math.min(4, h)}Q${x0},${y0} ${x0 + Math.min(4, w / 2)},${y0}H${x0 + w - Math.min(4, w / 2)}Q${x0 + w},${y0} ${x0 + w},${y0 + Math.min(4, h)}V${y0 + h}Z`;
+  let g = '';
+  ms.forEach((m, i) => {
+    const x0 = L + i * bw + 2, w = bw - 4;
+    if (m.cur && proj > m.v) g += `<path d="${r4(x0, y(proj), w, y(0) - y(proj))}" fill="none" stroke="${AN_C.cur}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    g += `<path d="${r4(x0, y(m.v), w, y(0) - y(m.v))}" fill="${AN_C.cur}" fill-opacity="${m.cur ? 1 : 0.55}"/>`;
+    g += `<text x="${x0 + w / 2}" y="${H - 7}" font-size="10.5" fill="#6B7280" text-anchor="middle">${esc(m.label.split(' ')[0])}</text>`;
+    if (m.cur || i === n - 13 || m.v === Math.max(...ms.map((q) => q.v))) g += `<text x="${x0 + w / 2}" y="${y(m.cur ? Math.max(m.v, proj) : m.v) - 5}" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">${mln(m.cur ? Math.max(m.v, proj) : m.v).replace(' млрд', 'B').replace(' млн', 'M')}</text>`;
+    g += `<rect x="${L + i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-i="${i}"/>`;
+  });
+  const box = $(`<div class="card" style="position:relative;padding:12px 10px 8px"><div style="font-size:12px;color:#374151;margin:0 4px 6px">Сумма продаж, сум · пунктир — прогноз текущего месяца</div></div>`);
+  const s = $(`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(127,127,127,.35)"/>${g}</svg>`);
+  box.appendChild(s);
+  const tip = anTip(box);
+  s.querySelectorAll('rect[data-i]').forEach((r) => {
+    const on = () => { const i = +r.dataset.i, m = ms[i], p = i ? ms[i - 1].v : 0, yy = i >= 12 ? ms[i - 12].v : 0;
+      tip(`<b>${esc(m.label)}</b><br>${fmt(m.v)} сум${m.cur ? '<br>Прогноз: ' + fmt(proj) : ''}${i ? '<br>к пред. месяцу: ' + anPctTxt(anPct(m.v, p)) : ''}${i >= 12 ? '<br>к прошлому году: ' + anPctTxt(anPct(m.v, yy)) : ''}`,
+        (L + (i + 0.5) * bw) / W * box.clientWidth, y(m.v) / H * s.clientHeight + 30); };
+    r.addEventListener('mouseenter', on); r.addEventListener('touchstart', on, { passive: true }); r.addEventListener('mouseleave', () => tip(''));
+  });
+  return box;
+}
+
 // ---------------------------------------------------------------- ☰ Разделы (как меню Smartup)
 let DRW_OPEN = { 'Главное': true, 'Продажа': true };
 function drawer() {
   document.querySelectorAll('.drw-bg').forEach((x) => x.remove());
   const S = sections || [], M = S.includes('nazorat');
   const groups = [
-    ['Главное', [['Главная', () => home()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()], M && ['📗 Каталог (цены)', () => catalogView()]]],
+    ['Главное', [['Главная', () => home()], S.includes('analitika') && ['📈 Аналитика продаж', () => anView()], M && ['Дашборд', () => mgr('today')], M && !SV && ['AI помощник', () => aiView()], M && ['📗 Каталог (цены)', () => catalogView()]]],
     ['Продажа', [M && ['Заказы', () => ordersView()], M && ['Конструктор продаж', () => konsView()], M && ['Контроль ТП', () => mgr('today')],
                  M && ['Маршрут', () => routeView()], M && ['GPS мониторинг ТП', () => gpsView()], S.includes('sales') && ['Sales (план / факт)', () => show('sales')]]],
     ['Финансы', [S.includes('debt') && ['Дебиторка', () => show('debt', true)], M && ['Запросы об оплате (кассир)', () => payView()], M && ['Акт сверки', () => aktView()]]],
