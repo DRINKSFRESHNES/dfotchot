@@ -351,7 +351,7 @@ h3.tt small{font-size:12px}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <script>
-const APP_VER = '20261208-1300';
+const APP_VER = '20261208-1330';
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
 const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1619,125 +1619,384 @@ function gpsMap(wrapM, zs) {
   }, 60);
 }
 
-// ---------------------------------------------------------------- 📈 Аналитика продаж (только владелец)
+/* ===== 📈 Analitika — umumiy hisob yadrosi (Smartup Pro kengaytmasi va Smart DF ilovasi uchun bir xil) ===== */
+const ANC = (() => {
+  const TEAMS = ['SV 8', 'SV 11', 'SV 13', 'OPT / EDU', 'Прочие'];
+  const RU_M = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+  const RU_MN = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+  const NOPROMO = 'Без акции';
+  const esc = t => String(t ?? '').replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m]));
+  const fmt = v => Math.round(+v || 0).toLocaleString('ru-RU').replace(/[\s,]/g, ' ');
+  const mln = v => { v = +v || 0; const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(2).replace('.', ',') + ' млрд' : a >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' млн' : fmt(v); };
+  const pct = (a, b) => (b ? (a / b - 1) * 100 : null);
+  const pTxt = p => (p === null || p === undefined ? '—' : (p > 0 ? '+' : '') + Math.round(p) + '%');
+  const pCls = p => (p === null || p === undefined ? '' : p >= 0 ? 'ok' : 'bad');
+  const dd = s => String(s).split('-').reverse().join('.');
+  const team = tp => { const m = String(tp).match(/\d+/), n = m ? +m[0] : 0, u = String(tp).toUpperCase();
+    if (/OPT|EDU/.test(u)) return 'OPT / EDU'; if (n >= 81 && n <= 85) return 'SV 8'; if (n >= 111 && n <= 115) return 'SV 11'; if (n >= 131 && n <= 135) return 'SV 13'; return 'Прочие'; };
+  const tpRank = t => { const u = String(t).toUpperCase(), m = u.match(/\d+/); return [TEAMS.indexOf(team(t)), /EDU/.test(u) ? 1 : 0, m ? +m[0] : 999, u]; };
+  const tpCmp = (a, b) => { const x = tpRank(a), y = tpRank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3].localeCompare(y[3]); };
+  const S = (v, b) => ({ v, t: 's', b }), N = (v, b) => ({ v: Math.round(+v || 0), t: 'n', b }), P = (v, b) => ({ v, t: 'p', b }), Dl = (v, b) => ({ v: Math.round(+v || 0), t: 'd', b });
+  const okTp = (F, tp) => (!F.tp || tp === F.tp) && (!F.team || team(tp) === F.team);
+
+  // ------------------------------------------------ 💰 Продажи
+  function sales(d, F) {
+    const ok = r => okTp(F, r.d[0]) && (!F.brand || r.d[1] === F.brand);
+    const sum = (arr, fn) => arr.reduce((a, r) => a + (!fn || fn(r) ? r.s : 0), 0);
+    const all = d.months.concat(d.days);
+    const brands = [...new Set(all.map(r => r.d[1]).filter(Boolean))].sort();
+    const teams = TEAMS.filter(t => all.some(r => team(r.d[0]) === t));
+    const curD = r => r.p.startsWith(d.month), prevS = r => r.p.startsWith(d.prevMonth) && r.p <= d.prevTo;
+    const D = d.days.filter(ok);
+    const fact = sum(D, curD), prev = sum(D, prevS), ly = sum(d.ly.filter(ok));
+    const proj = d.wdDone ? fact / d.wdDone * d.wdTotal : 0;
+    const prevFull = sum(d.months.filter(ok), r => r.p.startsWith(d.prevMonth));
+    const pr = v => (d.wdDone ? v / d.wdDone * d.wdTotal : 0);
+    const k = { fact, prev, ly, proj, prevFull, perDay: d.wdDone ? fact / d.wdDone : 0, pM: pct(fact, prev), pY: ly ? pct(fact, ly) : null, pP: pct(proj, prevFull),
+      wdDone: d.wdDone, wdTotal: d.wdTotal, mName: RU_MN[+d.month.slice(5) - 1], pName: RU_MN[+d.prevMonth.slice(5) - 1] };
+    const cum = ym => { const by = {}; D.filter(r => r.p.startsWith(ym)).forEach(r => { const x = +r.p.slice(8); by[x] = (by[x] || 0) + r.s; });
+      let s = 0; return Object.keys(by).map(Number).sort((a, b) => a - b).map(x => ({ day: x, d: by[x], v: (s += by[x]) })); };
+    const months = d.monthList.map((m, i) => ({ label: m.label, v: sum(d.months.filter(ok), r => r.p.startsWith(m.ym)), cur: i === d.monthList.length - 1 }));
+    const agg = (i, pred) => { const o = {}; D.filter(pred).forEach(r => { o[r.d[i]] = (o[r.d[i]] || 0) + r.s; }); return o; };
+    const tables = [];
+    const bC = agg(1, curD), bP = agg(1, prevS);
+    const bRows = [...new Set(Object.keys(bC).concat(Object.keys(bP)))].sort((a, b) => (bC[b] || 0) - (bC[a] || 0)).map(n => {
+      const c = bC[n] || 0, p = bP[n] || 0;
+      return { key: { brand: n }, sel: F.brand === n, c: [S(n), N(c, 1), N(p), P(pct(c, p), 1), { v: fact ? c / fact * 100 : 0, t: 'sh' }, N(pr(c))] };
+    });
+    bRows.push({ k: 'tot', c: [S('Итого'), N(fact), N(prev), P(k.pM), { v: 100, t: 'sh' }, N(proj)] });
+    tables.push({ id: 'brand', title: 'Бренды', head: ['Бренд', 'Факт', 'Пр. месяц*', 'Δ %', 'Доля', 'Прогноз'], rows: bRows });
+    if (!F.tp) {
+      const tC = agg(0, curD), tP = agg(0, prevS);
+      const tps = [...new Set(Object.keys(tC).concat(Object.keys(tP)))].filter(t => t && okTp(F, t));
+      const line = (n, c, p, kk, tp) => ({ k: kk || '', key: tp ? { tp } : null, c: [S(n), N(c, 1), N(p), P(pct(c, p), 1), N(pr(c)), N(d.wdDone ? c / d.wdDone : 0)] });
+      const rows = [];
+      TEAMS.forEach(tm => { const list = tps.filter(t => team(t) === tm).sort(tpCmp); if (!list.length) return;
+        list.forEach(t => rows.push(line(t, tC[t] || 0, tP[t] || 0, '', t)));
+        rows.push(line(tm, list.reduce((a, t) => a + (tC[t] || 0), 0), list.reduce((a, t) => a + (tP[t] || 0), 0), 'sv')); });
+      rows.push(line('Итого', fact, prev, 'tot'));
+      tables.push({ id: 'tp', title: 'Торговые представители', head: ['ТП', 'Факт', 'Пр. месяц*', 'Δ %', 'Прогноз', 'В день'], rows });
+    }
+    const sk = {};
+    d.skuC.forEach(r => { if (!F.brand || r.d[0] === F.brand) (sk[r.d[1]] = sk[r.d[1]] || [0, 0])[0] += r.s; });
+    d.skuP.forEach(r => { if (!F.brand || r.d[0] === F.brand) (sk[r.d[1]] = sk[r.d[1]] || [0, 0])[1] += r.s; });
+    const skl = Object.entries(sk).map(([n, [c, p]]) => ({ n, c, p, x: c - p }));
+    const skRow = r => ({ c: [S(r.n), N(r.c, 1), N(r.p), Dl(r.x, 1), P(pct(r.c, r.p))] });
+    const skHead = ['Товар', 'Факт', 'Пр. месяц*', 'Разница', 'Δ %'];
+    tables.push({ id: 'up', title: 'Товары: рост (топ-10)', head: skHead, rows: skl.filter(r => r.x > 0).sort((a, b) => b.x - a.x).slice(0, 10).map(skRow) });
+    tables.push({ id: 'dn', title: 'Товары: падение (топ-10)', head: skHead, rows: skl.filter(r => r.x < 0).sort((a, b) => a.x - b.x).slice(0, 10).map(skRow) });
+    const kpi = [
+      ['Факт за ' + k.mName, N(fact, 1), `${d.wdDone} из ${d.wdTotal} раб. дней`],
+      ['К прошлому месяцу*', P(k.pM, 1), fmt(prev)],
+      ['К прошлому году (тот же период)', P(k.pY, 1), fmt(ly)],
+      ['Прогноз на конец месяца', N(proj, 1), pTxt(k.pP) + ' к прошлому месяцу (весь)'],
+      ['В среднем за раб. день', N(k.perDay, 1), 'сум']];
+    const note = `* Прошлый месяц — тот же период: ${dd(d.prevFrom)} – ${dd(d.prevTo)}; прошлый год: ${dd(d.lyFrom)} – ${dd(d.lyTo)}. Продажи — Архив, Доставлен, Отгружен, по дате доставки. Прогноз — по рабочим дням (пн–сб).`;
+    const daily = (() => { const c = cum(d.month), p = cum(d.prevMonth), rows = [];
+      for (let x = 1; x <= 31; x++) { const a = c.find(q => q.day === x), b = p.find(q => q.day === x); if (a || b) rows.push({ c: [S(String(x)), N(a ? a.d : 0), N(a ? a.v : 0), N(b ? b.d : 0), N(b ? b.v : 0)] }); }
+      return { id: 'days', title: 'По дням', head: ['День', k.mName + ': за день', k.mName + ': накопительно', k.pName + ': за день', k.pName + ': накопительно'], rows }; })();
+    const monthTab = { id: 'months', title: 'По месяцам', head: ['Месяц', 'Сумма', 'К пред. месяцу', 'К прошлому году'],
+      rows: months.map((m, i) => ({ c: [S(m.label + (m.cur ? ' (тек.)' : '')), N(m.v, 1), P(i ? pct(m.v, months[i - 1].v) : null), P(i >= 12 ? pct(m.v, months[i - 12].v) : null)] })) };
+    return { brands, teams, k, kpi, cumCur: cum(d.month), cumPrev: cum(d.prevMonth), months, tables, daily, monthTab, note };
+  }
+
+  // ------------------------------------------------ 👥 АКБ (активная клиентская база)
+  function akb(A, F) {
+    const tpRows = rows => rows.filter(r => okTp(F, r.d[0]) && (!F.brand || r.d[1] === F.brand));
+    const m = tpRows(F.brand ? A.mTpb : A.mTp), c = tpRows(F.brand ? A.cTpb : A.cTp), p = tpRows(F.brand ? A.pTpb : A.pTp);
+    const sv = (rows, i) => rows.reduce((a, r) => a + (+r.v[i] || 0), 0);
+    const months = A.monthList.map((x, i) => { const rr = m.filter(r => r.p.startsWith(x.ym)); return { label: x.label, v: sv(rr, 0), o: sv(rr, 1), s: sv(rr, 2), cur: i === A.monthList.length - 1 }; });
+    const ac = sv(c, 0), ap = sv(p, 0), oc = sv(c, 1), op = sv(p, 1), sc = sv(c, 2), sp = sv(p, 2);
+    const chk = (s, o) => (o ? s / o : 0);
+    const prevFull = months.length > 1 ? months[months.length - 2].v : 0;
+    const k = { ac, ap, oc, op, chkC: chk(sc, oc), chkP: chk(sp, op), prevFull, pA: pct(ac, ap), pO: pct(oc, op), pC: pct(chk(sc, oc), chk(sp, op)) };
+    const kpi = [
+      ['АКБ (клиентов с покупкой)', N(ac, 1), pTxt(k.pA) + ' к прошлому месяцу* (' + fmt(ap) + ')'],
+      ['АКБ прошлого месяца (весь)', N(prevFull, 1), 'выполнено ' + (prevFull ? Math.round(ac / prevFull * 100) : 0) + '%'],
+      ['Заказов', N(oc, 1), pTxt(k.pO) + ' (' + fmt(op) + ')'],
+      ['Средний заказ', N(k.chkC, 1), pTxt(k.pC) + ' (' + fmt(k.chkP) + ')'],
+      ['Заказов на клиента', S(ac ? (oc / ac).toFixed(1).replace('.', ',') : '0', 1), 'прошлый: ' + (ap ? (op / ap).toFixed(1).replace('.', ',') : '0')]];
+    const by = (rows) => { const o = {}; rows.forEach(r => { const x = o[r.d[0]] = o[r.d[0]] || [0, 0, 0]; r.v.forEach((v, i) => { x[i] += +v || 0; }); }); return o; };
+    const bc = by(c), bp = by(p);
+    const tps = [...new Set(Object.keys(bc).concat(Object.keys(bp)))].filter(Boolean);
+    const z = [0, 0, 0];
+    const line = (n, x, y, kk, tp) => ({ k: kk || '', key: tp ? { tp } : null, c: [S(n), N(x[0], 1), N(y[0]), P(pct(x[0], y[0]), 1), N(x[1]), N(chk(x[2], x[1])), P(pct(chk(x[2], x[1]), chk(y[2], y[1])))] });
+    const add = (a, b) => a.map((v, i) => v + b[i]);
+    const rows = [];
+    TEAMS.forEach(tm => { const list = tps.filter(t => team(t) === tm).sort(tpCmp); if (!list.length) return;
+      list.forEach(t => rows.push(line(t, bc[t] || z, bp[t] || z, '', t)));
+      rows.push(line(tm, list.reduce((a, t) => add(a, bc[t] || z), z), list.reduce((a, t) => add(a, bp[t] || z), z), 'sv')); });
+    rows.push(line('Итого', [ac, oc, sc], [ap, op, sp], 'tot'));
+    const monthTab = { id: 'akbm', title: 'АКБ по месяцам', head: ['Месяц', 'АКБ', 'Заказов', 'Средний заказ', 'АКБ к пред. месяцу'],
+      rows: months.map((x, i) => ({ c: [S(x.label + (x.cur ? ' (тек.)' : '')), N(x.v, 1), N(x.o), N(chk(x.s, x.o)), P(i ? pct(x.v, months[i - 1].v) : null)] })) };
+    return { k, kpi, months, monthTab, tables: [{ id: 'akbtp', title: 'АКБ по ТП', head: ['ТП', 'АКБ', 'Пр. месяц*', 'Δ %', 'Заказов', 'Средний заказ', 'Δ ср. заказа'], rows }],
+      note: '* Тот же период прошлого месяца. АКБ — уникальные клиенты с покупкой (Архив, Доставлен, Отгружен). Итог по командам — сумма по ТП.' + (F.brand ? ' Фильтр бренда: клиенты, купившие ' + F.brand + '.' : '') };
+  }
+
+  // ------------------------------------------------ 🎁 Акции
+  function aks(K, F) {
+    const name = n => (!n || /^без/i.test(n) ? NOPROMO : n);
+    const by = rows => { const o = {}; rows.filter(r => okTp(F, r.d[0])).forEach(r => { const x = o[name(r.d[1])] = o[name(r.d[1])] || [0, 0, 0]; r.v.forEach((v, i) => { x[i] += +v || 0; }); }); return o; };
+    const c = by(K.cur), p = by(K.prev);
+    const tot = o => Object.values(o).reduce((a, x) => a + x[0], 0);
+    const allC = tot(c), allP = tot(p), prC = allC - ((c[NOPROMO] || [0])[0]), prP = allP - ((p[NOPROMO] || [0])[0]);
+    const shC = allC ? prC / allC * 100 : 0, shP = allP ? prP / allP * 100 : 0;
+    const names = [...new Set(Object.keys(c).concat(Object.keys(p)))].filter(n => n !== NOPROMO).sort((a, b) => ((c[b] || [0])[0]) - ((c[a] || [0])[0]));
+    const z = [0, 0, 0];
+    const line = (n, x, y, kk) => ({ k: kk || '', c: [S(n), N(x[0], 1), N(y[0]), P(pct(x[0], y[0]), 1), { v: allC ? x[0] / allC * 100 : 0, t: 'sh' }, N(x[1]), N(x[2])] });
+    const rows = names.map(n => line(n, c[n] || z, p[n] || z));
+    if (names.length) rows.push(line('Итого по акциям', [prC, names.reduce((a, n) => a + (c[n] || z)[1], 0), names.reduce((a, n) => a + (c[n] || z)[2], 0)], [prP, 0, 0], 'sv'));
+    rows.push(line(NOPROMO, c[NOPROMO] || z, p[NOPROMO] || z, 'sv'));
+    rows.push(line('Итого', [allC, 0, 0], [allP, 0, 0], 'tot'));
+    rows[rows.length - 1].c[5] = S(''); rows[rows.length - 1].c[6] = S('');
+    const k = { prC, prP, allC, shC, shP, pPr: pct(prC, prP), n: names.length, best: names[0] || '' };
+    const kpi = [
+      ['Продажи по акциям', N(prC, 1), pTxt(k.pPr) + ' к прошлому месяцу* (' + fmt(prP) + ')'],
+      ['Доля акций в продажах', S(Math.round(shC) + '%', 1), 'прошлый месяц: ' + Math.round(shP) + '%'],
+      ['Без акций', N(allC - prC, 1), pTxt(pct(allC - prC, allP - prP))],
+      ['Активных акций', S(String(names.length), 1), k.best ? 'лидер: ' + k.best : '']];
+    return { k, kpi, tables: [{ id: 'aks', title: 'Эффективность акций', head: ['Акция', 'Продажи', 'Пр. месяц*', 'Δ %', 'Доля', 'Клиентов', 'Заказов'], rows }],
+      note: '* Тот же период прошлого месяца. Сумма — строки заказов с этой акцией (статусы Архив, Доставлен, Отгружен). Клиенты/заказы по акции — сумма по ТП. Фильтр бренда к акциям не применяется.' };
+  }
+
+  // ------------------------------------------------ 🤖 AI uchun qisqa matn
+  function summary(F, s, a, k) {
+    const L = [];
+    const flt = [F.tp, F.team, F.brand].filter(Boolean).join(', ') || 'вся компания';
+    L.push(`Фильтр: ${flt}. Сегодня ${s ? s.k.wdDone + '-й из ' + s.k.wdTotal + ' рабочих дней месяца (' + s.k.mName + ')' : ''}.`);
+    if (s) {
+      const K = s.k;
+      L.push(`ПРОДАЖИ: факт ${fmt(K.fact)} сум; тот же период прошлого месяца ${fmt(K.prev)} (${pTxt(K.pM)}); тот же период прошлого года ${fmt(K.ly)} (${pTxt(K.pY)}); прогноз на конец месяца ${fmt(K.proj)}; прошлый месяц целиком ${fmt(K.prevFull)} (${pTxt(K.pP)}); в среднем за раб. день ${fmt(K.perDay)}.`);
+      L.push('По месяцам (сум): ' + s.months.map(m => m.label + ' ' + mln(m.v)).join('; '));
+      s.tables.forEach(t => { if (!t.rows.length) return;
+        L.push(t.title.toUpperCase() + ' [' + t.head.join(' | ') + ']:');
+        t.rows.forEach(r => L.push(r.c.map(x => x.t === 'p' ? pTxt(x.v) : x.t === 'sh' ? Math.round(x.v) + '%' : x.t === 's' ? x.v : fmt(x.v)).join(' | '))); });
+    }
+    if (a) { L.push(`АКБ: клиентов ${fmt(a.k.ac)} (тот же период пр. мес. ${fmt(a.k.ap)}, ${pTxt(a.k.pA)}); прошлый месяц целиком ${fmt(a.k.prevFull)}; заказов ${fmt(a.k.oc)} (${pTxt(a.k.pO)}); средний заказ ${fmt(a.k.chkC)} (${pTxt(a.k.pC)}).`);
+      L.push('АКБ по месяцам: ' + a.months.map(m => m.label + ' ' + m.v).join('; '));
+      a.tables[0].rows.forEach(r => L.push('АКБ ' + r.c.map(x => x.t === 'p' ? pTxt(x.v) : x.t === 's' ? x.v : fmt(x.v)).join(' | '))); }
+    if (k) { L.push(`АКЦИИ: продажи по акциям ${fmt(k.k.prC)} (${pTxt(k.k.pPr)}), доля ${Math.round(k.k.shC)}% (прошлый месяц ${Math.round(k.k.shP)}%).`);
+      k.tables[0].rows.slice(0, 25).forEach(r => L.push('Акция ' + r.c.map(x => x.t === 'p' ? pTxt(x.v) : x.t === 'sh' ? Math.round(x.v) + '%' : x.t === 's' ? x.v : fmt(x.v)).join(' | '))); }
+    return L.join('\n').slice(0, 14000);
+  }
+
+  // ------------------------------------------------ 📥 XLSX (kutubxonasiz: haqiqiy .xlsx, yashil sarlavha, to'q sariq Итого)
+  const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+    const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    files.forEach(([name, text]) => {
+      const nb = enc.encode(name), db = enc.encode(text), crc = crc32(db);
+      const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0)];
+      parts.push(new Uint8Array(head), nb, db);
+      cd.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+      off += head.length + nb.length + db.length;
+    });
+    const cdl = cd.reduce((a, x) => a + x.length, 0);
+    const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdl), ...u32(off), ...u16(0)]);
+    return new Blob([...parts, ...cd, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  // sheets: [{name, blocks:[{title, head, rows, note}]}]; rows — {k, c:[{v,t}]}
+  function xlsx(sheets) {
+    const X = s => String(s ?? '').replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+    // uslublar: 0 oddiy | 1 matn | 2 son | 3 sarlavha (yashil) | 4 Итого matn | 5 Итого son | 6 SV matn | 7 SV son | 8 % | 9 sarlavha (katta) | 10 Итого % | 11 SV % | 12 izoh | 13 ± son
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="4"><numFmt numFmtId="167" formatCode="0%"/><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="+0%;[Red]-0%;0%"/><numFmt numFmtId="166" formatCode="+#,##0;[Red]-#,##0;0"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="9"/><color rgb="FF6B7280"/><name val="Calibri"/></font></fonts>
+<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF92D050"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF9A3C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFB0B7A4"/></left><right style="thin"><color rgb="FFB0B7A4"/></right><top style="thin"><color rgb="FFB0B7A4"/></top><bottom style="thin"><color rgb="FFB0B7A4"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="17">
+<xf/><xf borderId="1" applyBorder="1"/><xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/>
+<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf fontId="1" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="1" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf fontId="1" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="1" fillId="4" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf fontId="2" applyFont="1"/>
+<xf numFmtId="165" fontId="1" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="165" fontId="1" fillId="4" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf fontId="3" applyFont="1"/><xf numFmtId="166" borderId="1" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="167" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="167" fontId="1" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="167" fontId="1" fillId="4" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+    const files = [], wbSheets = [], rels = [], ct = [];
+    sheets.forEach((sh, si) => {
+      let r = 0, maxC = 1; const out = [], widths = [];
+      const cell = (ci, v, st, type) => {
+        const ref = col(ci) + (r + 1);
+        const w = String(type === 'n' ? fmt(v) : v ?? '').length; widths[ci] = Math.max(widths[ci] || 8, Math.min(48, w + 2));
+        if (type === 'n') return `<c r="${ref}" s="${st}"><v>${Math.round(+v || 0)}</v></c>`;
+        if (type === 'f') return `<c r="${ref}" s="${st}"><v>${+v}</v></c>`;
+        return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+      };
+      const row = (cells, ht) => { out.push(`<row r="${r + 1}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells.join('')}</row>`); r++; };
+      sh.blocks.forEach(b => {
+        row([cell(0, b.title, 9, 's')], 22);
+        row(b.head.map((h, i) => cell(i, h, 3, 's')), 30); maxC = Math.max(maxC, b.head.length);
+        b.rows.forEach(rw => {
+          const tot = rw.k === 'tot', sv = rw.k === 'sv';
+          row(rw.c.map((x, i) => {
+            if (x.t === 'n') return cell(i, x.v, tot ? 5 : sv ? 7 : 2, 'n');
+            if (x.t === 'd') return cell(i, x.v, tot ? 5 : sv ? 7 : 13, 'n');
+            if (x.t === 'p') return x.v === null || x.v === undefined ? cell(i, '—', tot ? 4 : sv ? 6 : 1, 's') : cell(i, x.v / 100, tot ? 10 : sv ? 11 : 8, 'f');
+            if (x.t === 'sh') return cell(i, (x.v || 0) / 100, tot ? 15 : sv ? 16 : 14, 'f');
+            return cell(i, x.v, tot ? 4 : sv ? 6 : 1, 's');
+          }));
+        });
+        if (b.note) row([cell(0, b.note, 12, 's')]);
+        row([]);
+      });
+      const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${i === 0 ? Math.max(w, 16) : Math.max(w, 13)}" customWidth="1"/>`).join('');
+      files.push([`xl/worksheets/sheet${si + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols>${cols}</cols><sheetData>${out.join('')}</sheetData><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`]);
+      wbSheets.push(`<sheet name="${X(sh.name.slice(0, 31))}" sheetId="${si + 1}" r:id="rId${si + 1}"/>`);
+      rels.push(`<Relationship Id="rId${si + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${si + 1}.xml"/>`);
+      ct.push(`<Override PartName="/xl/worksheets/sheet${si + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
+    });
+    const n = sheets.length;
+    files.unshift(
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${ct.join('')}</Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets.join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', styles]);
+    return zip(files);
+  }
+  // Excel kitobi: yuklangan bo'limlar
+  function book(F, s, a, k, ai) {
+    const flt = [F.tp, F.team, F.brand].filter(Boolean).join(' · ') || 'Вся компания';
+    const kb = (title, kpi) => ({ title, head: ['Показатель', 'Значение', 'Комментарий'], rows: kpi.map(([t, v, c]) => ({ c: [S(t), v.t === 'p' ? P(v.v) : v, S(c)] })) });
+    const sheets = [];
+    if (s) {
+      sheets.push({ name: 'Продажи', blocks: [kb('Продажи · ' + flt, s.kpi), ...s.tables.filter(t => t.id === 'brand' || t.id === 'tp').map(t => ({ title: t.title, head: t.head, rows: t.rows }))].map((b, i, arr) => i === arr.length - 1 ? Object.assign(b, { note: s.note }) : b) });
+      sheets.push({ name: 'Товары', blocks: s.tables.filter(t => t.id === 'up' || t.id === 'dn').map(t => ({ title: t.title, head: t.head, rows: t.rows })) });
+      sheets.push({ name: 'По месяцам', blocks: [s.monthTab].concat(a ? [a.monthTab] : []).map(t => ({ title: t.title, head: t.head, rows: t.rows })) });
+      sheets.push({ name: 'По дням', blocks: [{ title: s.daily.title, head: s.daily.head, rows: s.daily.rows }] });
+    }
+    if (a) sheets.push({ name: 'АКБ', blocks: [kb('АКБ · ' + flt, a.kpi), { title: a.tables[0].title, head: a.tables[0].head, rows: a.tables[0].rows, note: a.note }] });
+    if (k) sheets.push({ name: 'Акции', blocks: [kb('Акции · ' + flt, k.kpi), { title: k.tables[0].title, head: k.tables[0].head, rows: k.tables[0].rows, note: k.note }] });
+    if (ai) sheets.unshift({ name: 'AI xulosa', blocks: [{ title: 'AI xulosa · ' + flt, head: ['Xulosa'], rows: ai.replace(/\*\*/g, '').split('\n').filter(x => x.trim()).map(x => ({ c: [S(x)] })) }] });
+    return xlsx(sheets);
+  }
+
+  // jadval katagini HTML ga (ikkala ilova uchun)
+  function cellHtml(x, row) {
+    const plain = row.k === 'tot' || row.k === 'sv';
+    if (x.t === 'n') return `<td>${x.b ? '<b>' + fmt(x.v) + '</b>' : fmt(x.v)}</td>`;
+    if (x.t === 'd') return `<td class="${plain ? '' : x.v >= 0 ? 'ok' : 'bad'}"><b>${x.v > 0 ? '+' : ''}${fmt(x.v)}</b></td>`;
+    if (x.t === 'p') return `<td class="${plain ? '' : pCls(x.v)}">${x.b ? '<b>' + pTxt(x.v) + '</b>' : pTxt(x.v)}</td>`;
+    if (x.t === 'sh') return `<td>${Math.round(x.v || 0)}%</td>`;
+    return `<td class="l">${esc(x.v)}</td>`;
+  }
+  return { TEAMS, RU_M, RU_MN, esc, fmt, mln, pct, pTxt, pCls, team, tpCmp, sales, akb, aks, summary, xlsx, book, cellHtml };
+})();
+
+// ---------------------------------------------------------------- 📈 Аналитика продаж (только владелец): Продажи · АКБ · Акции, Excel, AI
 const AN_C = { cur: '#2F5BEA', prev: '#D9822B' };
-const AN_TEAMS = ['SV 8', 'SV 11', 'SV 13', 'OPT / EDU', 'Прочие'];
-let AN = { team: '', brand: '', tp: '' };
-const anPct = (a, b) => (b ? (a / b - 1) * 100 : null);
-const anPctTxt = (p) => (p === null ? '—' : (p > 0 ? '+' : '') + p.toFixed(1).replace('.', ',') + '%');
-const anPctCls = (p) => (p === null ? '' : p >= 0 ? 'ok' : 'bad');
-async function anView(force) {
+let AN = { team: '', brand: '', tp: '' }, ANtab = 'sales', ANai = null, ANbusy = false;
+const AND = {};
+async function apiPost(name, body) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, inTg ? { 'X-Init-Data': tg.initData } : { 'X-Token': LS.get('df_token') });
+  let r;
+  try { r = await fetch(BASE + '/api/' + name, { method: 'POST', headers, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error('Сервер недоступен: компьютер с ботом выключен или бот перезапускается.'); }
+  const j = await r.json().catch(() => ({ error: 'Сервер не ответил' }));
+  if (!r.ok) throw new Error(j.error || 'Ошибка');
+  return j;
+}
+async function anView(force, tab) {
   view = 'an'; back(true); backTo = null;
-  if (!state.an || force) {
-    loading(force ? 'Обновляю данные из Smartup…' : 'Собираю аналитику из Smartup… (первый раз до 2–3 минут)');
-    try { state.an = await api('analitika', force); } catch (e) { fail(e); return; }
+  if (tab) ANtab = tab;
+  const need = [ANtab].concat(ANtab !== 'sales' && !AND.sales ? ['sales'] : []);
+  if (force || need.some((p) => !AND[p])) {
+    loading(force ? 'Обновляю данные из Smartup…' : 'Собираю аналитику из Smartup… (первый раз до 1–2 минут)');
+    try { for (const p of need) AND[p] = await api('analitika?part=' + p, force && p === ANtab); } catch (e) { fail(e); return; }
   }
   drawAn();
 }
-function anRows(rows, tpIdx) {                       // rows: [tp, brend, sum, qty] — filtr qo'llanadi
-  const d = state.an.data;
-  return rows.filter((r) => (!AN.tp || r[0] === AN.tp) && (!AN.team || d.teams[r[0]] === AN.team) && (!AN.brand || r[1] === AN.brand));
+function anComp() {
+  return { s: AND.sales ? ANC.sales(AND.sales.data, AN) : null, a: AND.akb ? ANC.akb(AND.akb.data, AN) : null, k: AND.aksiya ? ANC.aks(AND.aksiya.data, AN) : null };
 }
-const anSum = (rows) => rows.reduce((a, r) => a + r[2], 0);
+function anTable(t) {
+  const html = `<thead><tr>${t.head.map((h, i) => `<th class="${i ? '' : 'sk'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) =>
+    `<tr class="${r.k || (r.key ? 'tap' : '')}"${r.key && r.key.tp ? ` data-tp="${esc(r.key.tp)}"` : ''}${r.key && r.key.brand ? ` data-b="${esc(r.key.brand)}"` : ''}>${r.c.map((x, i) => i ? ANC.cellHtml(x, r) : `<td class="sk cn">${esc(x.v)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const box = tableBox(html);
+  box.querySelectorAll('tr[data-b]').forEach((tr) => { tr.onclick = () => { AN.brand = AN.brand === tr.dataset.b ? '' : tr.dataset.b; window.scrollTo(0, 0); drawAn(); }; });
+  box.querySelectorAll('tr[data-tp]').forEach((tr) => { tr.onclick = () => { AN.tp = tr.dataset.tp; window.scrollTo(0, 0); drawAn(); }; });
+  return box;
+}
+function anKpi(kpi) {
+  return $(`<div class="card"><div class="lbl" style="color:var(--muted);font-size:13px">${esc(kpi[0][0])} · ${esc(kpi[0][2])}</div>
+    <div class="big"><div class="n" style="font-size:30px">${kpi[0][1].t === 'n' ? fmt(kpi[0][1].v) : esc(kpi[0][1].v)}</div></div>
+    <div class="kv">${kpi.slice(1).map(([t, v, c]) => `<div>${esc(t)}<br><small style="font-size:11px">${esc(c)}</small></div><div class="${v.t === 'p' ? ANC.pCls(v.v) : ''}">${v.t === 'p' ? ANC.pTxt(v.v) : v.t === 'n' ? fmt(v.v) : esc(v.v)}</div>`).join('')}</div></div>`);
+}
 function drawAn() {
-  const it = state.an, d = it.data;
+  const { s, a, k } = anComp();
+  const it = AND[ANtab] || AND.sales;
   const filt = [AN.tp, AN.team, AN.brand].filter(Boolean).join(' · ') || 'Вся компания';
   app.replaceChildren(header('Аналитика', `${filt} · ${it.updated}`, () => anView(true)));
-  // --- filtrlar
+  const tabs = $(`<div class="tabs">${[['sales', 'Продажи'], ['akb', 'АКБ'], ['aksiya', 'Акции']].map(([v, t]) => `<button class="${ANtab === v ? 'on' : ''}" data-t="${v}">${t}</button>`).join('')}</div>`);
+  tabs.querySelectorAll('button').forEach((b) => { b.onclick = () => anView(false, b.dataset.t); });
+  app.appendChild(tabs);
   const f = $('<div></div>');
-  const chipRow = (items, cur, set) => {
-    const w = $('<div class="chips"></div>');
-    items.forEach(([k, t]) => { const b = $(`<button class="chip ${cur === k ? 'on' : ''}">${esc(t)}</button>`); b.onclick = () => { set(k); const y = window.scrollY; drawAn(); window.scrollTo(0, y); }; w.appendChild(b); });
-    f.appendChild(w);
-  };
+  const chipRow = (items, cur, set) => { const w = $('<div class="chips"></div>');
+    items.forEach(([v, t]) => { const b = $(`<button class="chip ${cur === v ? 'on' : ''}">${esc(t)}</button>`); b.onclick = () => { set(v); const y = window.scrollY; drawAn(); window.scrollTo(0, y); }; w.appendChild(b); });
+    f.appendChild(w); };
   if (AN.tp) chipRow([['', `${AN.tp} ✕`]], 'x', () => { AN.tp = ''; });
-  else chipRow([['', 'Все команды']].concat(AN_TEAMS.filter((t) => Object.values(d.teams).includes(t)).map((t) => [t, t])), AN.team, (k) => { AN.team = k; });
-  chipRow([['', 'Все бренды']].concat(d.brands.map((b) => [b, b])), AN.brand, (k) => { AN.brand = k; });
+  else chipRow([['', 'Все команды']].concat((s ? s.teams : []).map((t) => [t, t])), AN.team, (v) => { AN.team = v; });
+  if (ANtab !== 'aksiya') chipRow([['', 'Все бренды']].concat((s ? s.brands : []).map((b) => [b, b])), AN.brand, (v) => { AN.brand = v; });
   app.appendChild(f);
-  // --- asosiy raqamlar
-  const days = d.days, curYm = d.month, prevYm = d.prev.from.slice(0, 7);
-  const dayKeys = Object.keys(days).sort();
-  const curDays = dayKeys.filter((k) => k.startsWith(curYm)), prevDays = dayKeys.filter((k) => k.startsWith(prevYm));
-  const sumDays = (keys) => keys.reduce((a, k) => a + anSum(anRows(days[k])), 0);
-  const fact = sumDays(curDays);
-  const prevSame = sumDays(prevDays.filter((k) => k <= d.prev.to));
-  const ly = anSum(anRows(d.ly.rows));
-  const proj = d.wd_done ? fact / d.wd_done * d.wd_total : 0;
-  const prevFull = anSum(anRows((d.months[d.months.length - 2] || { rows: [] }).rows));
-  const perDay = d.wd_done ? fact / d.wd_done : 0;
-  const pM = anPct(fact, prevSame), pY = anPct(fact, ly), pP = anPct(proj, prevFull);
-  app.appendChild($(`<div class="card"><div class="lbl" style="color:var(--muted);font-size:13px">Факт за ${['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'][+curYm.slice(5) - 1]} · ${d.wd_done} из ${d.wd_total} раб. дней</div>
-    <div class="big"><div class="n" style="font-size:32px">${fmt(fact)}</div><div class="s">сум</div></div>
-    <div class="kv">
-      <div>К прошлому месяцу (тот же период)</div><div class="${anPctCls(pM)}">${anPctTxt(pM)}</div>
-      <div>К прошлому году (тот же период)</div><div class="${anPctCls(pY)}">${ly ? anPctTxt(pY) : '—'}</div>
-      <div>Прогноз на конец месяца</div><div>${fmt(proj)}</div>
-      <div>Прогноз к прошлому месяцу (весь)</div><div class="${anPctCls(pP)}">${anPctTxt(pP)}</div>
-      <div>В среднем за рабочий день</div><div>${fmt(perDay)}</div>
-    </div></div>`));
-  // --- 1) kunlar bo'yicha yig'ma chiziq: joriy oy va o'tgan oy
-  app.appendChild($('<h3 class="tt">Накопительно по дням</h3>'));
-  const cum = (keys) => { let s = 0; return keys.map((k) => { s += anSum(anRows(days[k])); return { day: +k.slice(8), v: s, d: anSum(anRows(days[k])), k }; }); };
-  app.appendChild(anLine(cum(curDays), cum(prevDays), proj));
-  // --- 2) oylar bo'yicha ustunlar
-  app.appendChild($('<h3 class="tt">По месяцам (13 месяцев)</h3>'));
-  const ms = d.months.map((m, i) => ({ label: m.label, v: anSum(anRows(m.rows)), cur: i === d.months.length - 1 }));
-  app.appendChild(anBars(ms, proj));
-  // --- 3) brendlar
-  const brandTab = (title, keyIdx, names) => {
-    const cur = {}, prev = {};
-    curDays.forEach((k) => anRows(days[k]).forEach((r) => { cur[r[keyIdx]] = (cur[r[keyIdx]] || 0) + r[2]; }));
-    prevDays.filter((k) => k <= d.prev.to).forEach((k) => anRows(days[k]).forEach((r) => { prev[r[keyIdx]] = (prev[r[keyIdx]] || 0) + r[2]; }));
-    return { cur, prev };
-  };
-  const B = brandTab('Бренды', 1);
-  const bNames = Object.keys(Object.assign({}, B.cur, B.prev)).sort((a, b) => (B.cur[b] || 0) - (B.cur[a] || 0));
-  app.appendChild($('<h3 class="tt">Бренды</h3>'));
-  let html = '<thead><tr><th class="sk">Бренд</th><th>Факт</th><th>Пр. месяц*</th><th>Δ %</th><th>Доля</th><th>Прогноз</th></tr></thead><tbody>';
-  bNames.forEach((n) => {
-    const c = B.cur[n] || 0, p = B.prev[n] || 0, q = anPct(c, p);
-    html += `<tr class="tap" data-b="${esc(n)}"><td class="sk cn">${esc(n)}</td><td><b>${fmt(c)}</b></td><td>${fmt(p)}</td><td class="${anPctCls(q)}"><b>${anPctTxt(q)}</b></td><td>${fact ? (c / fact * 100).toFixed(1).replace('.', ',') : 0}%</td><td>${fmt(d.wd_done ? c / d.wd_done * d.wd_total : 0)}</td></tr>`;
-  });
-  html += `<tr class="tot"><td class="sk">Итого</td><td>${fmt(fact)}</td><td>${fmt(prevSame)}</td><td>${anPctTxt(pM)}</td><td>100%</td><td>${fmt(proj)}</td></tr></tbody>`;
-  const bt = tableBox(html);
-  bt.querySelectorAll('tr[data-b]').forEach((tr) => { tr.onclick = () => { AN.brand = AN.brand === tr.dataset.b ? '' : tr.dataset.b; window.scrollTo(0, 0); drawAn(); }; });
-  app.appendChild(bt);
-  // --- 4) TP lar (jamoa bo'yicha)
-  if (!AN.tp) {
-    const T = brandTab('ТП', 0);
-    const tps = Object.keys(Object.assign({}, T.cur, T.prev)).filter((t) => !AN.team || d.teams[t] === AN.team);
-    app.appendChild($('<h3 class="tt">Торговые представители</h3>'));
-    let h = '<thead><tr><th class="sk">ТП</th><th>Факт</th><th>Пр. месяц*</th><th>Δ %</th><th>Прогноз</th><th>В день</th></tr></thead><tbody>';
-    const line = (name, c, p, cls, tp) => { const q = anPct(c, p); return `<tr class="${cls}"${tp ? ` data-tp="${esc(tp)}"` : ''}><td class="sk cn">${esc(name)}</td><td><b>${fmt(c)}</b></td><td>${fmt(p)}</td><td class="${cls === 'tap' ? anPctCls(q) : ''}"><b>${anPctTxt(q)}</b></td><td>${fmt(d.wd_done ? c / d.wd_done * d.wd_total : 0)}</td><td>${fmt(d.wd_done ? c / d.wd_done : 0)}</td></tr>`; };
-    AN_TEAMS.forEach((team) => {
-      const list = tps.filter((t) => (d.teams[t] || 'Прочие') === team).sort(zoneCmp);
-      if (!list.length) return;
-      list.forEach((t) => { h += line(t, T.cur[t] || 0, T.prev[t] || 0, 'tap', t); });
-      h += line(team, list.reduce((a, t) => a + (T.cur[t] || 0), 0), list.reduce((a, t) => a + (T.prev[t] || 0), 0), 'sv');
-    });
-    h += line('Итого', fact, prevSame, 'tot') + '</tbody>';
-    const tt = tableBox(h);
-    tt.querySelectorAll('tr[data-tp]').forEach((tr) => { tr.onclick = () => { AN.tp = tr.dataset.tp; window.scrollTo(0, 0); drawAn(); }; });
-    app.appendChild(tt);
+  const tools = $(`<div style="display:flex;gap:8px;margin-bottom:12px"><button class="act" style="flex:1;border:0">🤖 AI xulosa</button><button class="act" style="flex:1;border:0;background:#1fa35b">📥 Excel → Telegram</button></div>`);
+  const [bAi, bX] = tools.querySelectorAll('button');
+  bAi.onclick = anAi; bX.onclick = () => anExcel(bX);
+  app.appendChild(tools);
+  if (ANbusy) app.appendChild($('<div class="card"><div class="msg" style="padding:14px"><div class="spin"></div>Claude tahlil qilmoqda… (20–40 soniya)</div></div>'));
+  else if (ANai) {
+    const c = $(`<div class="card" style="border:2px solid #C9D7FB"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>🤖 AI xulosa</b><small style="color:var(--muted)">${esc(ANai.filt)} · ${esc(ANai.updated || '')}</small></div>
+      <div style="font-size:14px;line-height:1.55">${esc(ANai.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div></div>`);
+    app.appendChild(c);
   }
-  // --- 5) SKU: o'sish va tushish (kompaniya bo'yicha, brend filtri bilan)
-  const sk = {};
-  d.sku_cur.forEach((r) => { if (!AN.brand || r[0] === AN.brand) (sk[r[1]] = sk[r[1]] || [r[0], 0, 0])[1] += r[2]; });
-  d.sku_prev.forEach((r) => { if (!AN.brand || r[0] === AN.brand) (sk[r[1]] = sk[r[1]] || [r[0], 0, 0])[2] += r[2]; });
-  const skl = Object.entries(sk).map(([n, [b, c, p]]) => ({ n, c, p, dlt: c - p }));
-  const skTab = (title, list) => {
-    if (!list.length) return;
-    app.appendChild($(`<h3 class="tt">${title}</h3>`));
-    let h = '<thead><tr><th class="sk">Товар</th><th>Факт</th><th>Пр. месяц*</th><th>Разница</th><th>Δ %</th></tr></thead><tbody>';
-    list.forEach((r) => { const q = anPct(r.c, r.p); h += `<tr><td class="sk cn">${esc(r.n)}</td><td><b>${fmt(r.c)}</b></td><td>${fmt(r.p)}</td><td class="${r.dlt >= 0 ? 'ok' : 'bad'}"><b>${r.dlt > 0 ? '+' : ''}${fmt(r.dlt)}</b></td><td>${anPctTxt(q)}</td></tr>`; });
-    app.appendChild(tableBox(h + '</tbody>'));
-  };
-  skTab('Товары: рост (топ-10)', skl.filter((r) => r.dlt > 0).sort((a, b) => b.dlt - a.dlt).slice(0, 10));
-  skTab('Товары: падение (топ-10)', skl.filter((r) => r.dlt < 0).sort((a, b) => a.dlt - b.dlt).slice(0, 10));
-  if (AN.tp || AN.team) app.appendChild($('<div class="note">Блок «Товары» — по всей компании (фильтр по бренду учитывается).</div>'));
-  app.appendChild($(`<div class="note">* Прошлый месяц — тот же период: ${d.prev.from.split('-').reverse().join('.')} – ${d.prev.to.split('-').reverse().join('.')}. Продажи — статусы Архив, Доставлен, Отгружен, по дате доставки. Прогноз — по рабочим дням (пн–сб). Нажмите на ТП или бренд — фильтр.</div>`));
-  if (d.errors && d.errors.length) app.appendChild($(`<div class="note bad">Часть данных не загрузилась: ${esc(d.errors.join('; '))}</div>`));
+  if (ANtab === 'sales' && s) {
+    app.appendChild(anKpi(s.kpi));
+    app.appendChild($('<h3 class="tt">Накопительно по дням</h3>'));
+    app.appendChild(anLine(s.cumCur, s.cumPrev, s.k.proj));
+    app.appendChild($('<h3 class="tt">По месяцам (13 месяцев)</h3>'));
+    app.appendChild(anBars(s.months, s.k.proj, 'сум'));
+    s.tables.forEach((t) => { if (!t.rows.length) return; app.appendChild($(`<h3 class="tt">${esc(t.title)}</h3>`)); app.appendChild(anTable(t)); });
+    app.appendChild($(`<div class="note">${esc(s.note)} Нажмите на ТП или бренд — фильтр.</div>`));
+  } else if (ANtab === 'akb' && a) {
+    app.appendChild(anKpi(a.kpi));
+    app.appendChild($('<h3 class="tt">АКБ по месяцам</h3>'));
+    app.appendChild(anBars(a.months, 0, 'клиентов'));
+    app.appendChild($('<h3 class="tt">Средний заказ по месяцам</h3>'));
+    app.appendChild(anBars(a.months.map((m) => ({ label: m.label, v: m.o ? m.s / m.o : 0, cur: m.cur })), 0, 'сум'));
+    app.appendChild($(`<h3 class="tt">${esc(a.tables[0].title)}</h3>`)); app.appendChild(anTable(a.tables[0]));
+    app.appendChild($(`<div class="note">${esc(a.note)}</div>`));
+  } else if (ANtab === 'aksiya' && k) {
+    app.appendChild(anKpi(k.kpi));
+    app.appendChild($(`<h3 class="tt">${esc(k.tables[0].title)}</h3>`)); app.appendChild(anTable(k.tables[0]));
+    app.appendChild($(`<div class="note">${esc(k.note)}</div>`));
+  }
   tabbar();
+}
+async function anAi() {
+  if (ANbusy) return;
+  const { s, a, k } = anComp();
+  const filt = [AN.tp, AN.team, AN.brand].filter(Boolean).join(' · ') || 'Вся компания';
+  ANbusy = true; drawAn();
+  try { const r = await apiPost('an_ai', { text: ANC.summary(AN, s, a, k) }); ANai = { text: r.text, updated: r.updated, filt }; }
+  catch (e) { ANai = { text: '⚠️ ' + e.message, filt }; }
+  ANbusy = false; if (view === 'an') drawAn();
+}
+async function anExcel(btn) {
+  const { s, a, k } = anComp();
+  const flt = [AN.tp, AN.team, AN.brand].filter(Boolean).join(' ') || 'Компания';
+  btn.disabled = true; btn.textContent = '⏳ Отправляю…';
+  try {
+    const blob = ANC.book(AN, s, a, k, ANai && !ANai.text.startsWith('⚠️') ? ANai.text : '');
+    const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+    const d = new Date(), dd = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+    await apiPost('an_xlsx', { b64, name: `Аналитика ${flt} ${dd}.xlsx`, caption: `Аналитика продаж · ${flt} · ${dd}` });
+    btn.textContent = '✅ Отправлено в Telegram';
+  } catch (e) { btn.textContent = '⚠️ ' + e.message; }
+  setTimeout(() => { btn.disabled = false; btn.textContent = '📥 Excel → Telegram'; }, 4000);
 }
 function anTip(box) {
   const tip = $('<div style="position:absolute;pointer-events:none;background:#0F1B3D;color:#fff;font-size:12px;padding:6px 8px;border-radius:8px;white-space:nowrap;display:none;z-index:5"></div>');
@@ -1779,7 +2038,8 @@ function anLine(cur, prev, proj) {
   hit.addEventListener('mouseleave', () => { tip(''); cx.style.display = 'none'; });
   return box;
 }
-function anBars(ms, proj) {
+function anBars(ms, proj, unit) {
+  unit = unit || 'сум'; const money = unit === 'сум', lab = (v) => money ? mln(v).replace(' млрд', 'B').replace(' млн', 'M') : fmt(v);
   const W = 600, H = 220, L = 6, R = 6, T = 22, Bm = 24, n = ms.length;
   const maxV = Math.max(1, ...ms.map((m) => m.v), proj || 0);
   const bw = (W - L - R) / n, y = (v) => T + (1 - v / maxV) * (H - T - Bm);
@@ -1790,16 +2050,16 @@ function anBars(ms, proj) {
     if (m.cur && proj > m.v) g += `<path d="${r4(x0, y(proj), w, y(0) - y(proj))}" fill="none" stroke="${AN_C.cur}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
     g += `<path d="${r4(x0, y(m.v), w, y(0) - y(m.v))}" fill="${AN_C.cur}" fill-opacity="${m.cur ? 1 : 0.55}"/>`;
     g += `<text x="${x0 + w / 2}" y="${H - 7}" font-size="10.5" fill="#6B7280" text-anchor="middle">${esc(m.label.split(' ')[0])}</text>`;
-    if (m.cur || i === n - 13 || m.v === Math.max(...ms.map((q) => q.v))) g += `<text x="${x0 + w / 2}" y="${y(m.cur ? Math.max(m.v, proj) : m.v) - 5}" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">${mln(m.cur ? Math.max(m.v, proj) : m.v).replace(' млрд', 'B').replace(' млн', 'M')}</text>`;
+    if (m.cur || i === n - 13 || m.v === Math.max(...ms.map((q) => q.v))) g += `<text x="${x0 + w / 2}" y="${y(m.cur ? Math.max(m.v, proj) : m.v) - 5}" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle">${lab(m.cur ? Math.max(m.v, proj) : m.v)}</text>`;
     g += `<rect x="${L + i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-i="${i}"/>`;
   });
-  const box = $(`<div class="card" style="position:relative;padding:12px 10px 8px"><div style="font-size:12px;color:#374151;margin:0 4px 6px">Сумма продаж, сум · пунктир — прогноз текущего месяца</div></div>`);
+  const box = $(`<div class="card" style="position:relative;padding:12px 10px 8px"><div style="font-size:12px;color:#374151;margin:0 4px 6px">${money ? (proj ? 'Сумма продаж, сум · пунктир — прогноз текущего месяца' : 'Средний заказ, сум') : 'Клиентов с покупкой'}</div></div>`);
   const s = $(`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(127,127,127,.35)"/>${g}</svg>`);
   box.appendChild(s);
   const tip = anTip(box);
   s.querySelectorAll('rect[data-i]').forEach((r) => {
     const on = () => { const i = +r.dataset.i, m = ms[i], p = i ? ms[i - 1].v : 0, yy = i >= 12 ? ms[i - 12].v : 0;
-      tip(`<b>${esc(m.label)}</b><br>${fmt(m.v)} сум${m.cur ? '<br>Прогноз: ' + fmt(proj) : ''}${i ? '<br>к пред. месяцу: ' + anPctTxt(anPct(m.v, p)) : ''}${i >= 12 ? '<br>к прошлому году: ' + anPctTxt(anPct(m.v, yy)) : ''}`,
+      tip(`<b>${esc(m.label)}</b><br>${fmt(m.v)} ${unit}${m.cur && proj ? '<br>Прогноз: ' + fmt(proj) : ''}${i ? '<br>к пред. месяцу: ' + ANC.pTxt(ANC.pct(m.v, p)) : ''}${i >= 12 ? '<br>к прошлому году: ' + ANC.pTxt(ANC.pct(m.v, yy)) : ''}`,
         (L + (i + 0.5) * bw) / W * box.clientWidth, y(m.v) / H * s.clientHeight + 30); };
     r.addEventListener('mouseenter', on); r.addEventListener('touchstart', on, { passive: true }); r.addEventListener('mouseleave', () => tip(''));
   });
