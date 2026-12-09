@@ -1850,11 +1850,11 @@ const ANC = (() => {
         list.forEach(it => rows.push(line(it.tp, agg([it]), '', it.tp)));
         rows.push(line(tmn, agg(list), 'sv')); });
       rows.push(line('Итого', agg(items), 'tot'));
-      tables.push({ id: 'debttp', title: 'Дебиторка по ТП', head: ['ТП', 'Наличные', 'Перечисление', 'Всего', 'Просрочено', 'Клиентов просроч.', 'Клиентов'], rows });
+      // «Дебиторка по ТП» jadvali foydalanuvchi so'rovi bilan olib tashlandi — faqat muddati o'tgan / bugun / ertaga ro'yxati qoladi
       const lateList = items.flatMap(it => (it.clients || []).filter(c => late(c) || c.late === 0 || c.due === tmS).map(c => ({ tp: it.tp, c })))
         .sort((x, y) => ((y.c.late ?? -1) - (x.c.late ?? -1)) || (y.c.naxd + y.c.perech - x.c.naxd - x.c.perech));
       tables.push({ id: 'debtlate', title: 'Просрочено и срок сегодня / завтра', head: ['Клиент', 'ТП', 'Наличные', 'Перечисление', 'Срок погашения', 'Дней просрочки'],
-        rows: lateList.slice(0, 300).map(({ tp, c }) => ({ c: [S(c.name), S(tp), N(c.naxd), N(c.perech), { v: c.due, t: 's', cls: dueCls(c) }, { v: late(c) ? String(c.late) : c.late === 0 ? 'сегодня' : 'завтра', t: 's', cls: dueCls(c) }] })) });
+        rows: lateList.slice(0, 300).map(({ tp, c }) => ({ key: { tp }, c: [S(c.name), S(tp), N(c.naxd), N(c.perech), { v: c.due, t: 's', cls: dueCls(c) }, { v: late(c) ? String(c.late) : c.late === 0 ? 'сегодня' : 'завтра', t: 's', cls: dueCls(c) }] })) });
     } else {
       const it = items[0];
       const cl = it ? it.clients || [] : [];
@@ -1862,7 +1862,7 @@ const ANC = (() => {
       rows.push({ k: 'tot', c: [S('Итого'), N(it ? it.naxd : 0), N(it ? it.perech : 0), N(it ? it.naxd + it.perech : 0), S(''), S('')] });
       tables.push({ id: 'debtcl', title: 'Клиенты ' + F.tp, head: ['Клиент', 'Наличные', 'Перечисление', 'Всего', 'Срок погашения', 'Дней просрочки'], rows });
     }
-    return { kpi, tables, k: { nx, pr, lt, ltN, td, tmw }, note: 'Наличные — из последнего файла КОНСИГ (группа FAMILY), перечисление — из последнего «…_debitor.xlsx» в группе OTCHOTI. Красным — срок сегодня или просрочен, жёлтым — завтра. Нажмите на ТП — список клиентов.' };
+    return { kpi, tables, k: { nx, pr, lt, ltN, td, tmw }, note: 'Наличные — из последнего файла КОНСИГ (группа FAMILY), перечисление — из последнего «…_debitor.xlsx» в группе OTCHOTI. Красным — срок сегодня или просрочен, жёлтым — завтра. Нажмите на строку — все клиенты этого ТП.' };
   }
 
   // ------------------------------------------------ 🧊 Сканинг ХО (botdagi scan.compute — Smartup dan)
