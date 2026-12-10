@@ -1,0 +1,15 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>📊 Kunlik Hisobot</title>
+<style>body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#0b2a4a,#12497a);color:#fff;
+min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}
+.s{width:42px;height:42px;border:4px solid #ffffff44;border-top-color:#fff;border-radius:50%;margin:0 auto 16px;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}p{opacity:.85;font-size:14px;padding:0 24px}</style></head>
+<body><div><div class="s"></div><h2>📊 Kunlik Hisobot</h2><p id="m">Ochilmoqda...</p></div>
+<script>
+const t=new URLSearchParams(location.search).get('t')||'';
+fetch('config.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(c=>{
+  if(!c.api||!t) throw 0;
+  location.replace(c.api.replace(/\/$/,'')+'/kh/'+encodeURIComponent(t)+'/');
+}).catch(()=>{document.getElementById('m').textContent='Server hozir ishlamayapti (kompyuter o‘chiq bo‘lishi mumkin). Birozdan keyin qayta oching.'});
+</script></body></html>
