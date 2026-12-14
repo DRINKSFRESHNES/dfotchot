@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>KPI Dashboard · DRINKS FRESHNESS</title>
+<style>body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#eef3f9;color:#1F3B63;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}p{max-width:340px;line-height:1.5}</style></head>
+<body><p id="m">⏳ KPI Dashboard ochilmoqda…</p>
+<script>
+  var k = location.hash.slice(1);
+  fetch('config.json?' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (c) {
+    if (!c.api || !k) throw new Error('no api');
+    location.replace(c.api.replace(/\/$/, '') + '/dash/' + encodeURIComponent(k) + '/');
+  }).catch(function () {
+    document.getElementById('m').textContent = 'Dashboard hozir ochilmadi: bot kompyuteri o‘chiq yoki internetga ulanmagan. Birozdan keyin qayta urinib ko‘ring.';
+  });
+</script></body></html>
