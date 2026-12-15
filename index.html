@@ -1332,7 +1332,7 @@ const mode = (a) => { const c = {}; a.filter((x) => x).forEach((x) => { c[x] = (
 function drawCatalog() {
   view = 'catalog';
   const it = state.catalog, rows = it.data.rows;
-  app.replaceChildren(header('Каталог · прайс-лист', 'цены Smartup · ' + it.updated, () => loadCatalog(true, true)));
+  app.replaceChildren(header('Каталог · прайс-лист', 'прайс-лист DF · ' + it.updated, () => loadCatalog(true, true)));
   const used = new Set();
   const groups = CATG.map((g) => {
     const its = rows.filter((r) => !used.has(r.id) && g.re.test(r.name)); its.forEach((r) => used.add(r.id));
@@ -1352,14 +1352,14 @@ function drawCatalog() {
     const card = $(`<div class="card cat" style="padding:0;overflow:hidden;margin-bottom:14px">
       <div style="padding:14px 14px 6px"><div style="font-family:Unbounded,Inter,sans-serif;font-weight:800;font-size:24px;color:#3B2416">${esc(g.t)}</div><div style="color:#64748B;font-size:13px">${esc(g.s)}</div></div>
       ${g.img.map((im) => `<img src="${im}" alt="" loading="lazy" style="display:block;width:100%;max-height:240px;object-fit:contain;background:#fff">`).join('')}
-      <div style="overflow-x:auto"><table class="ctab"><thead><tr><th style="text-align:left">Объём</th><th>Розница<br>шт</th><th>Опт<br>шт</th><th>Розница<br>блок</th><th>Опт<br>блок</th><th>Скидка<br>опт</th></tr></thead><tbody></tbody></table></div></div>`);
+      <div style="overflow-x:auto"><table class="ctab"><thead><tr><th style="text-align:left">Объём</th><th>Розница<br>шт</th><th>Опт / ОСДО<br>шт</th><th>Розница<br>блок</th><th>Опт<br>блок</th><th>Скидка<br>опт</th></tr></thead><tbody></tbody></table></div></div>`);
     card.querySelector('tbody').innerHTML = g.sizes.map((x) => `<tr><td><b>${volTxt(x.v)}</b><div style="color:#94A3B8;font-size:11px">${x.box} шт в блоке · ${x.names.length} вкус.</div></td>
       <td class="num" style="color:#C2410C;font-weight:800">${f(x.rozn)}</td><td class="num" style="font-weight:700">${f(x.opt)}</td>
       <td class="num">${f(x.rozn && x.rozn * x.box)}</td><td class="num">${f(x.opt && x.opt * x.box)}</td>
       <td class="num" style="color:#15803D">${x.opt && x.rozn ? ((1 - x.opt / x.rozn) * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td></tr>`).join('');
     app.appendChild(card);
   });
-  app.appendChild($('<div class="note">Розница — «ЦЕНЫ ДЛЯ РОЗНИЦЫ», Опт — «ЦЕНЫ ДЛЯ ОПТ КАНАЛА» из Smartup, сум. «—» — в Smartup нет оптовой цены. Цены обновляются из Smartup автоматически.</div>'));
+  app.appendChild($('<div class="note">Цены за 1 шт, сум: Розница и Опт / ОСДО — по прайс-листу DF. Блок = цена × шт в блоке. «—» — оптовой цены нет.</div>'));
   tabbar();
 }
 
