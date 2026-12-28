@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Tezkor</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#F2F4F8;--card:#fff;--ink:#0F1B3D;--mute:#6B7690;--line:#E1E6EF;--blue:#1E63E9;--blue2:#EAF1FF;--ok:#12805C;--okbg:#E7F6EF;--bad:#C0392B;--badbg:#FDECEA;--warn:#9A6400;--warnbg:#FFF4DC}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+.top{padding:16px 0 4px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.top h1{margin:0;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.2px}
+.who{color:var(--mute);font-size:13px;margin-top:3px}
+.badge{flex:none;background:var(--blue2);color:var(--blue);font-weight:700;font-size:12px;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.badge.test{background:var(--warnbg);color:var(--warn)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 14px;margin:0 -14px;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;background:#E6EAF2;color:var(--ink);font:600 14px/1 inherit;padding:11px 15px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--ink);color:#fff}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:0 1px 2px rgba(15,27,61,.05)}
+.lab{font-size:13px;font-weight:700;color:var(--mute);margin:0 0 8px;display:flex;gap:6px;align-items:center}
+.lab b{color:var(--ink)}
+.row{display:flex;gap:8px;align-items:stretch}
+input.in{flex:1;min-width:0;width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:500 16px/1 inherit;color:var(--ink);background:#fff;outline:none}
+input.in:focus{border-color:var(--blue)}
+.btn{flex:none;height:48px;border:0;border-radius:12px;padding:0 16px;font:700 15px/1 inherit;background:var(--blue2);color:var(--blue);cursor:pointer;white-space:nowrap}
+.btn.wide{width:100%}
+.btn.ghost{background:#EEF1F6;color:var(--ink)}
+.btn:disabled{opacity:.55}
+.sel{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 40px 10px 14px;font:500 16px/1.25 inherit;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236B7690' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center;text-align:left;cursor:pointer}
+.sel.empty{color:#98A1B5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#fff;color:var(--ink);font:600 14px/1 inherit;padding:11px 14px;border-radius:12px;cursor:pointer}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.days .chip{flex:1;min-width:48px;text-align:center;padding:13px 0}
+.hint{font-size:12.5px;color:var(--mute);margin-top:8px}
+.note{font-size:13.5px;border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--blue2);color:#17408F}
+.note.ok{background:var(--okbg);color:var(--ok)}.note.bad{background:var(--badbg);color:var(--bad)}.note.warn{background:var(--warnbg);color:var(--warn)}
+.item{border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:8px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;background:#fff;width:100%;text-align:left;font:inherit;color:inherit}
+.item.on{border-color:var(--blue);background:var(--blue2)}
+.item .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:#B6BECD}
+.item .dot.a{background:#19A974}
+.item .t{font-weight:700;font-size:14.5px;word-break:break-word}
+.item .s{font-size:12.5px;color:var(--mute);margin-top:2px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-top:10px}
+.kv span{color:var(--mute)}
+.kv a{color:var(--blue);font-weight:600;text-decoration:none}
+.foot{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(242,244,248,0),var(--bg) 26%);padding:18px 14px calc(14px + env(safe-area-inset-bottom));z-index:6}
+.foot .go{display:block;width:100%;max-width:532px;margin:0 auto;height:54px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:800 17px/1 inherit;cursor:pointer}
+.foot .go:disabled{background:#A9BFEF}
+.mask{position:fixed;inset:0;background:rgba(15,27,61,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.mask.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;max-height:82vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.sheet h3{margin:2px 0 10px;font-size:17px}
+.sheet input.in{flex:none}
+.sheet .list{overflow:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
+.opt{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 4px;font:500 16px/1.25 inherit;color:var(--ink);cursor:pointer}
+.opt small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.sum{white-space:pre-line;font-size:14.5px;background:var(--bg);border-radius:12px;padding:12px;margin-bottom:12px}
+.res{text-align:center;padding:26px 16px}
+.res .ic{width:64px;height:64px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--okbg)}
+.res.bad .ic{background:var(--badbg)}.res.wait .ic{background:var(--warnbg)}
+.res h2{margin:0 0 8px;font-size:20px}
+.res p{margin:4px 0;color:#3B4763;font-size:14.5px;word-break:break-word}
+.secret{background:var(--bg);border-radius:12px;padding:12px;margin:14px 0 4px;text-align:left}
+.secret div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;font-size:15px}
+.secret code{font:700 16px/1 ui-monospace,Menlo,Consolas,monospace;user-select:all;-webkit-user-select:all}
+.spin{width:18px;height:18px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;animation:r .8s linear infinite}
+.spin.d{border-color:rgba(30,99,233,.25);border-top-color:var(--blue)}
+@keyframes r{to{transform:rotate(360deg)}}
+.load{padding:60px 0;text-align:center;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0F1B3D;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;max-width:88%;z-index:30;display:none;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div><h1 id="ttl">Tezkor</h1><div class="who" id="who"></div></div><div class="badge" id="badge">⚡ Tezkor</div></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="pane"><div class="load"><span class="spin d"></span>Ochilmoqda...</div></div>
+</div>
+<div class="foot" id="foot" style="display:none"><button class="go" id="go"></button></div>
+<div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#F2F4F8'); tg.setBackgroundColor && tg.setBackgroundColor('#F2F4F8'); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {} }
+const TEST = new URLSearchParams(location.search).get('test') === '1' || !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param === 'test');
+const el = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let BASE = '', REF = null, tab = 'new', busy = false, result = null;
+
+const TABS = [['new', 'Yangi tochka'], ['edit', 'Tochka ma’lumotlari'], ['plan', 'Tashrif kuni'], ['acc', 'Login va telefon']];
+const fresh = () => ({
+  new: { tin: '', chk: null, mode: '', pid: '', name: '', loc: {}, district: '', mahalla: '', channel: '', type: '', zone: '', days: [] },
+  edit: { q: '', rows: null, card: null, kind: 'loc', loc: {}, district: '', mahalla: '', phone: '' },
+  plan: { q: '', rows: null, card: null, room: '', days: [] },
+  acc: { rows: null, user: '' },
+});
+let S = fresh();
+
+// ---------- server
+async function resolveBase() {
+  if (!/github\.io$/.test(location.hostname)) return;                     // bot saytining o'zidan ochilgan — nisbiy manzil
+  try {
+    const c = await fetch('config.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json());
+    BASE = (c.api || '').replace(/\/$/, '');
+    if (c.repo) {                                                           // GitHub API — Pages keshini kutmasdan eng yangi manzil
+      const g = await fetch(`https://api.github.com/repos/${c.repo}/contents/config.json?t=${Date.now()}`).then((r) => r.ok ? r.json() : null);
+      if (g && g.content) BASE = (JSON.parse(atob(g.content.replace(/\s/g, ''))).api || BASE).replace(/\/$/, '');
+    }
+  } catch (e) {}
+}
+async function post(name, data) {
+  let r;
+  try {
+    r = await fetch(BASE + '/api/tz/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg ? tg.initData : '' },
+                    body: JSON.stringify(Object.assign({ test: TEST }, data || {})) });
+  } catch (e) { const er = new Error('Server javob bermayapti: bot kompyuteri o‘chiq yoki internet uzilgan. 1–2 daqiqadan keyin urinib ko‘ring.'); er.net = true; throw er; }
+  const j = await r.json().catch(() => ({ error: 'Server javob bermadi.' }));
+  if (!r.ok) throw new Error(j.error || 'Xato');
+  return j;
+}
+async function call(name, data) {
+  const j = await post(name, data);
+  if (!j.job) return j;
+  const t0 = Date.now(); let miss = 0;
+  while (Date.now() - t0 < 240000) {
+    await sleep(1200);
+    let s;
+    try { s = await post('job', { id: j.job }); miss = 0; } catch (e) { if (e.net && ++miss < 8) continue; throw e; }
+    if (s.done) { if (s.result && s.result.error) throw new Error(s.result.error); return s.result; }
+  }
+  throw new Error('Javob juda uzoq kutildi. Guruhni tekshiring — natija o‘sha yerga yoziladi.');
+}
+
+// ---------- umumiy
+let toastT;
+function toast(text) { const t = el('toast'); t.textContent = text; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, 3800); }
+function haptic(kind) { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} }
+function sheet(html) { el('sheet').innerHTML = html; el('mask').classList.add('on'); }
+function closeSheet() { el('mask').classList.remove('on'); el('sheet').innerHTML = ''; }
+el('mask').addEventListener('click', (e) => { if (e.target === el('mask')) closeSheet(); });
+
+function pick(title, items, onPick) {                                      // pastdan chiqadigan ro'yxat (qidiruv bilan)
+  const draw = (f) => items.filter((i) => !f || (i.name + ' ' + (i.sub || '')).toLowerCase().includes(f)).slice(0, 400)
+    .map((i) => `<button class="opt" data-id="${esc(i.id)}">${esc(i.name)}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</button>`).join('') || '<div class="hint" style="padding:16px 4px">Topilmadi</div>';
+  sheet(`<h3>${esc(title)}</h3>${items.length > 9 ? '<input class="in" id="pf" placeholder="Qidirish..." autocomplete="off">' : ''}<div class="list" id="pl">${draw('')}</div>`);
+  const pf = el('pf');
+  if (pf) pf.addEventListener('input', () => { el('pl').innerHTML = draw(pf.value.trim().toLowerCase()); });
+  el('pl').addEventListener('click', (e) => { const b = e.target.closest('.opt'); if (!b) return; closeSheet(); onPick(b.dataset.id); });
+}
+function ask(title, text, okLabel) {                                       // tasdiqlash oynasi
+  return new Promise((res) => {
+    sheet(`<h3>${esc(title)}</h3><div class="sum">${esc(text)}</div><div class="row"><button class="btn ghost" id="qn" style="flex:1">Orqaga</button><button class="btn" id="qy" style="flex:1.4;background:var(--blue);color:#fff">${esc(okLabel)}</button></div>`);
+    el('qn').onclick = () => { closeSheet(); res(false); };
+    el('qy').onclick = () => { closeSheet(); res(true); };
+  });
+}
+const nameOf = (list, id) => (list.find((x) => String(x.id) === String(id)) || {}).name || '';
+const selBtn = (act, value, placeholder) => `<button class="sel ${value ? '' : 'empty'}" data-act="${act}">${esc(value || placeholder)}</button>`;
+const chips = (act, list, cur, cls) => `<div class="chips ${cls || ''}">` + list.map((x) => `<button class="chip ${(Array.isArray(cur) ? cur.includes(x.id) : String(cur) === String(x.id)) ? 'on' : ''}" data-act="${act}" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('') + '</div>';
+const mapLink = (lat, lon) => `<a href="https://maps.google.com/?q=${lat},${lon}" target="_blank" rel="noopener">xaritada ko‘rish</a>`;
+
+// ---------- lokatsiya bloki (yangi tochka va «lokatsiyani o'zgartirish» uchun bir xil)
+function locHtml(st) {
+  const L = st.loc;
+  return `<button class="btn wide" data-act="geo">${L.wait ? '<span class="spin d"></span>Aniqlanmoqda...' : '📍 Hozirgi joyim'}</button>
+    <div class="row" style="margin-top:8px"><input class="in" data-f="loc.text" placeholder="yoki Yandex / Google havola, koordinata" value="${esc(L.text || '')}" autocomplete="off"><button class="btn ghost" data-act="loctext">OK</button></div>
+    ${L.lat ? `<div class="note ok">✅ ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}${L.acc ? ` · aniqlik ±${Math.round(L.acc)} m` : ''} · ${mapLink(L.lat, L.lon)}</div>` : ''}
+    ${L.lat && L.acc > 150 ? '<div class="note warn">Aniqlik past. Tochka oldida turib, qaytadan «Hozirgi joyim» ni bosing yoki xarita havolasini kiriting.</div>' : ''}
+    ${L.err ? `<div class="note bad">${esc(L.err)}</div>` : ''}`;
+}
+function browserGeo() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('no'));
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }), rej,
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+function telegramGeo() {
+  return new Promise((res, rej) => {
+    const lm = tg && tg.LocationManager;
+    if (!lm || !lm.init) return rej(new Error('no'));
+    const go = () => { if (!lm.isLocationAvailable) return rej(new Error('no')); lm.getLocation((d) => d ? res({ lat: d.latitude, lon: d.longitude, acc: d.horizontal_accuracy }) : rej(new Error('denied'))); };
+    lm.isInited ? go() : lm.init(go);
+    setTimeout(() => rej(new Error('timeout')), 25000);
+  });
+}
+async function doGeo(st) {
+  st.loc = { text: st.loc.text, wait: true }; render();
+  let p = null;
+  try { p = await browserGeo(); } catch (e) { try { p = await telegramGeo(); } catch (e2) {} }
+  if (p && p.lat) st.loc = { lat: p.lat, lon: p.lon, acc: p.acc || 0, text: '' };
+  else st.loc = { text: st.loc.text, err: 'Joylashuv aniqlanmadi: telefonda GPS va Telegram uchun joylashuv ruxsatini yoqing yoki pastga xarita havolasini kiriting.' };
+  render();
+}
+async function doLocText(st) {
+  const text = (st.loc.text || '').trim();
+  if (!text) return toast('Havola yoki koordinatani kiriting.');
+  st.loc = { text, wait: true }; render();
+  try { const r = await call('loc', { text }); st.loc = { lat: r.lat, lon: r.lon, acc: 0, text: '' }; }
+  catch (e) { st.loc = { text, err: e.message }; }
+  render();
+}
+function regionHtml(st) {
+  const d = REF.districts.find((x) => x.id === st.district);
+  return `<div class="lab">Tuman</div>${selBtn('district', d && d.name, 'Tanlang')}
+    ${d && d.mah.length ? `<div class="lab" style="margin-top:12px">Mahalla</div>${selBtn('mahalla', nameOf(d.mah, st.mahalla), 'Tanlang')}` : ''}`;
+}
+function regionAct(st, act) {
+  if (act === 'district') return pick('Tuman', REF.districts, (id) => { st.district = id; st.mahalla = ''; render(); const d = REF.districts.find((x) => x.id === id); if (d && d.mah.length) regionAct(st, 'mahalla'); }), true;
+  if (act === 'mahalla') { const d = REF.districts.find((x) => x.id === st.district); if (d) pick(d.name + ' — mahalla', d.mah, (id) => { st.mahalla = id; render(); }); return true; }
+  return false;
+}
+const regionOk = (st) => { const d = REF.districts.find((x) => x.id === st.district); return !!d && (!d.mah.length || !!st.mahalla); };
+const regionText = (st) => { const d = REF.districts.find((x) => x.id === st.district); return d ? d.name + (st.mahalla ? ' / ' + nameOf(d.mah, st.mahalla) : '') : ''; };
+
+// ---------- klient qidirish bloki (✏️ va 📅 bo'limlari)
+function clientHtml(st) {
+  if (st.card) {
+    const c = st.card;
+    return `<div class="card"><div class="lab">Tochka</div>
+      <div class="item on" style="cursor:default;margin-top:0"><span class="dot ${c.active ? 'a' : ''}"></span><div style="flex:1"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.rooms.map((r) => r.name).join(', ') || 'zonasiz')}${c.active ? '' : ' · neaktiv'}</div></div></div>
+      <div class="kv"><span>Lokatsiya</span><div>${c.latlng ? `<a href="https://maps.google.com/?q=${esc(c.latlng)}" target="_blank" rel="noopener">xaritada ko‘rish</a>` : 'yo‘q'}</div>
+      <span>Rayon</span><div>${esc(c.region || 'yo‘q')}</div><span>Telefon</span><div>${esc(c.phone || 'yo‘q')}</div></div>
+      <button class="btn ghost wide" data-act="cclear" style="margin-top:12px">Boshqa tochkani tanlash</button></div>`;
+  }
+  return `<div class="card"><div class="lab">Tochka</div>
+    <div class="row"><input class="in" data-f="q" placeholder="Nomi yoki INN" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search"><button class="btn" data-act="csearch" ${st.wait ? 'disabled' : ''}>${st.wait ? '<span class="spin d" style="margin:0"></span>' : 'Qidirish'}</button></div>
+    ${st.err ? `<div class="note bad">${esc(st.err)}</div>` : ''}
+    ${st.rows ? (st.rows.length ? st.rows.map((r) => `<button class="item" data-act="cpick" data-id="${esc(r.id)}"><span class="dot ${r.active ? 'a' : ''}"></span><div><div class="t">${esc(r.name)}</div><div class="s">${esc(r.zone || 'zonasiz')}${r.region ? ' · ' + esc(r.region) : ''}${r.active ? '' : ' · neaktiv'}</div></div></button>`).join('')
+      : '<div class="note warn">Bunday tochka topilmadi. Nomini boshqacha yozib ko‘ring yoki INN ni kiriting.</div>') : '<div class="hint">Kamida 3 ta harf yozing.</div>'}</div>`;
+}
+async function clientAct(st, act, id) {
+  if (act === 'cclear') { st.card = null; render(); return true; }
+  if (act === 'csearch') {
+    if ((st.q || '').trim().length < 3) { toast('Kamida 3 ta harf yozing.'); return true; }
+    st.wait = true; st.err = ''; render();
+    try { st.rows = (await call('find', { q: st.q })).rows; } catch (e) { st.err = e.message; }
+    st.wait = false; render(); return true;
+  }
+  if (act === 'cpick') {
+    st.wait = true; render();
+    try { st.card = await call('card', { id }); st.room = st.card.rooms.length === 1 ? st.card.rooms[0].id : ''; } catch (e) { st.err = e.message; }
+    st.wait = false; render(); return true;
+  }
+  return false;
+}
+
+// ---------- 🏪 Yangi tochka
+function newHtml() {
+  const st = S.new, c = st.chk;
+  let h = `<div class="card"><div class="lab">1. INN yoki JShShIR</div>
+    <div class="row"><input class="in" data-f="tin" inputmode="numeric" maxlength="14" placeholder="9 yoki 14 raqam" value="${esc(st.tin)}" autocomplete="off"><button class="btn" data-act="inn" ${st.wait ? 'disabled' : ''}>${st.wait ? '<span class="spin d" style="margin:0"></span>' : 'Tekshirish'}</button></div>
+    <label class="hint" style="display:block;color:var(--blue);font-weight:600;cursor:pointer">📷 Chek yoki guvohnoma rasmidan o‘qish<input type="file" accept="image/*" id="ph" hidden></label>
+    ${st.err ? `<div class="note bad">${esc(st.err)}</div>` : ''}${st.opts ? chips('innopt', st.opts.map((x) => ({ id: x, name: x })), st.tin) : ''}`;
+  if (c) {
+    h += c.notes.map((n) => `<div class="note ${n.startsWith('⚠️') ? 'warn' : ''}">${esc(n)}</div>`).join('');
+    if (c.pinfl) h += `<div class="hint">JShShIR ${esc(c.pinfl)} → STIR ${esc(c.tin)}</div>`;
+    if (c.found.length) {
+      h += `<div class="note warn">Bu INN bilan bazada bor. Nima qilamiz?</div>`;
+      h += c.found.map((r) => r.active
+        ? `<div class="item" style="cursor:default"><span class="dot a"></span><div><div class="t">${esc(r.name)}</div><div class="s">${esc(r.zone || 'zonasiz')} · ${esc(r.state)}${r.region ? ' · ' + esc(r.region) : ''} — aktiv, shu kartaga zakaz qilinadi</div></div></div>`
+        : `<button class="item ${st.mode === 'react' && st.pid === r.id ? 'on' : ''}" data-act="react" data-id="${esc(r.id)}"><span class="dot"></span><div><div class="t">♻️ Aktiv qilish: ${esc(r.nice)}</div><div class="s">${esc(r.zone || 'zonasiz')} · ${esc(r.state)}${r.region ? ' · ' + esc(r.region) : ''}</div></div></button>`).join('');
+      if (c.filial_name) h += `<button class="item ${st.mode === 'filial' ? 'on' : ''}" data-act="filial"><span class="dot" style="background:var(--blue)"></span><div><div class="t">➕ Filial ochish: ${esc(c.filial_name)}</div><div class="s">Shu firmaning yangi joyi (alohida tochka)</div></div></button>`;
+    } else h += `<div class="note ok">Bazada yo‘q — yangi tochka ochiladi.${c.gnk ? '' : ' Soliq bazasidan nom topilmadi — nomini o‘zingiz yozing.'}</div>`;
+  }
+  h += '</div>';
+  if (!c || (c.found.length && !st.mode)) return h;
+  if (st.mode !== 'react') h += `<div class="card"><div class="lab">2. Tochka nomi</div><input class="in" data-f="name" placeholder="masalan: MCHJ KHIVA CENTRUM" value="${esc(st.name)}" autocomplete="off">
+    <div class="hint">${st.mode === 'filial' ? 'Filial nomi — kerak bo‘lsa o‘zgartiring.' : (c.gnk ? 'Soliq bazasidan olindi — noto‘g‘ri bo‘lsa to‘g‘rilang.' : 'Shakli oldinda: MCHJ / XK / YATT …')}</div></div>`;
+  h += `<div class="card"><div class="lab">3. Lokatsiya <span style="font-weight:500">— tochka oldida turib bosing</span></div>${locHtml(st)}</div>`;
+  h += `<div class="card"><div class="lab">4. Manzil</div>${regionHtml(st)}</div>`;
+  h += `<div class="card"><div class="lab">5. Канал продаж</div>${chips('channel', REF.channels, st.channel)}
+    <div class="lab" style="margin-top:14px">Тип точки</div>${REF.types.length > 8 ? selBtn('type', nameOf(REF.types, st.type), 'Tanlang') : chips('type', REF.types, st.type)}</div>`;
+  h += `<div class="card"><div class="lab">6. Рабочая зона (o‘zingizning TP)</div>${selBtn('zone', nameOf(REF.zones, st.zone), 'Tanlang')}</div>`;
+  h += `<div class="card"><div class="lab">7. Tashrif kunlari</div>${chips('day', REF.days, st.days, 'days')}<div class="hint">Bir yoki bir nechta kun.</div></div>`;
+  return h;
+}
+function newMissing() {
+  const st = S.new, c = st.chk;
+  if (!c) return 'Avval INN ni tekshiring.';
+  if (c.found.length && !st.mode) return 'Aktiv qilish yoki filial ochishni tanlang.';
+  if (st.mode !== 'react' && (st.name || '').trim().length < 3) return 'Tochka nomini yozing.';
+  if (!st.loc.lat) return 'Lokatsiyani aniqlang.';
+  if (!regionOk(st)) return 'Tuman va mahallani tanlang.';
+  if (!st.channel) return '«Канал продаж» ni tanlang.';
+  if (!st.type) return '«Тип точки» ni tanlang.';
+  if (!st.zone) return 'Рабочая зона (TP) ni tanlang.';
+  if (!st.days.length) return 'Tashrif kunini tanlang.';
+  return '';
+}
+async function checkInn() {
+  const st = S.new, tin = (st.tin || '').replace(/\D/g, '');
+  if (tin.length !== 9 && tin.length !== 14) return toast('INN 9 ta raqam, JShShIR 14 ta raqam bo‘lishi kerak.');
+  Object.assign(st, { wait: true, err: '', chk: null, mode: '', pid: '', opts: null }); render();
+  try {
+    const c = await call('inn', { tin });
+    st.chk = c; st.tin = c.tin;
+    if (!c.found.length) st.name = c.name || '';
+    else { const pas = c.found.filter((r) => !r.active); if (pas.length === 1 && !c.found.some((r) => r.active)) { st.mode = 'react'; st.pid = pas[0].id; } }
+  } catch (e) { st.err = e.message; }
+  st.wait = false; render();
+}
+function shrink(file) {                                                     // rasmni yuborishdan oldin kichraytirish (uzun tomoni 1800 px)
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 1800 / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.88).split(',')[1]); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Rasm ochilmadi.')); };
+    img.src = url;
+  });
+}
+async function readPhoto(file) {
+  const st = S.new;
+  Object.assign(st, { wait: true, err: '', opts: null }); render();
+  try {
+    const r = await call('ocr', { b64: await shrink(file) });
+    st.wait = false;
+    if (r.found.length === 1) { st.tin = r.found[0]; return checkInn(); }
+    st.opts = r.found; toast('Rasmda bir nechta raqam bor — to‘g‘risini tanlang.');
+  } catch (e) { st.err = e.message; }
+  st.wait = false; render();
+}
+async function newAct(act, id) {
+  const st = S.new;
+  if (act === 'inn') return checkInn();
+  if (act === 'innopt') { st.tin = id; st.opts = null; return checkInn(); }
+  if (act === 'react') { st.mode = 'react'; st.pid = id; return render(); }
+  if (act === 'filial') { st.mode = 'filial'; st.pid = ''; st.name = st.chk.filial_name; return render(); }
+  if (act === 'geo') return doGeo(st);
+  if (act === 'loctext') return doLocText(st);
+  if (regionAct(st, act)) return;
+  if (act === 'channel') { st.channel = id; return render(); }
+  if (act === 'type') { if (id) { st.type = id; return render(); } return pick('Тип точки', REF.types, (v) => { st.type = v; render(); }); }
+  if (act === 'zone') return pick('Рабочая зона', REF.zones, (v) => { st.zone = v; render(); });
+  if (act === 'day') { const n = Number(id); st.days = st.days.includes(n) ? st.days.filter((x) => x !== n) : st.days.concat(n).sort(); return render(); }
+}
+async function newSubmit() {
+  const st = S.new, miss = newMissing();
+  if (miss) return toast(miss);
+  const c = st.chk, name = st.mode === 'react' ? (c.found.find((r) => r.id === st.pid) || {}).nice : st.name.trim();
+  const days = REF.days.filter((d) => st.days.includes(d.id)).map((d) => d.name).join(', ');
+  const title = { react: 'Neaktiv tochkani aktiv qilish', filial: 'Yangi filial' }[st.mode] || 'Yangi tochka';
+  const ok = await ask(title, `${name}\nINN: ${c.tin}\nManzil: ${regionText(st)}\nКанал продаж: ${nameOf(REF.channels, st.channel)} · Тип точки: ${nameOf(REF.types, st.type)}\nРабочая зона: ${nameOf(REF.zones, st.zone)}\nTashrif kunlari: ${days}\nLokatsiya: ${st.loc.lat.toFixed(6)}, ${st.loc.lon.toFixed(6)}`, 'Yuborish');
+  if (!ok) return;
+  return send('new', { tin: c.tin, mode: st.mode, person_id: st.pid, name: st.name, lat: st.loc.lat, lon: st.loc.lon, district: st.district, mahalla: st.mahalla,
+                       channel: st.channel, type: st.type, zone: st.zone, days: st.days });
+}
+
+// ---------- ✏️ Tochka ma'lumotlari
+const KINDS = [{ id: 'loc', name: '📍 Lokatsiya' }, { id: 'reg', name: '🗺 Rayon' }, { id: 'tel', name: '📞 Telefon' }];
+function editHtml() {
+  const st = S.edit;
+  let h = clientHtml(st);
+  if (!st.card) return h;
+  h += `<div class="card"><div class="lab">Nimani o‘zgartiramiz?</div>${chips('kind', KINDS, st.kind)}</div>`;
+  if (st.kind === 'loc') h += `<div class="card"><div class="lab">Yangi lokatsiya <span style="font-weight:500">— tochka oldida turib bosing</span></div>${locHtml(st)}</div>`;
+  if (st.kind === 'reg') h += `<div class="card">${regionHtml(st)}</div>`;
+  if (st.kind === 'tel') h += `<div class="card"><div class="lab">Yangi telefon raqam</div><input class="in" data-f="phone" inputmode="tel" placeholder="90 123 45 67" value="${esc(st.phone)}" autocomplete="off"></div>`;
+  return h;
+}
+async function editAct(act, id) {
+  const st = S.edit;
+  if (await clientAct(st, act, id)) return;
+  if (act === 'kind') { st.kind = id; return render(); }
+  if (act === 'geo') return doGeo(st);
+  if (act === 'loctext') return doLocText(st);
+  regionAct(st, act);
+}
+async function editSubmit() {
+  const st = S.edit;
+  if (!st.card) return toast('Avval tochkani toping.');
+  let data, text;
+  if (st.kind === 'loc') { if (!st.loc.lat) return toast('Yangi lokatsiyani aniqlang.'); data = { lat: st.loc.lat, lon: st.loc.lon }; text = `Yangi lokatsiya: ${st.loc.lat.toFixed(6)}, ${st.loc.lon.toFixed(6)}`; }
+  else if (st.kind === 'reg') { if (!regionOk(st)) return toast('Tuman va mahallani tanlang.'); data = { district: st.district, mahalla: st.mahalla }; text = `Yangi rayon: ${regionText(st)}`; }
+  else { const d = (st.phone || '').replace(/\D/g, ''); if (d.length !== 9 && !(d.length === 12 && d.startsWith('998'))) return toast('Telefon raqami noto‘g‘ri. Masalan: 90 123 45 67'); data = { phone: st.phone }; text = `Yangi telefon: +${d.length === 9 ? '998' + d : d}`; }
+  if (!await ask('Tochka ma’lumotini o‘zgartirish', `${st.card.name}\n${text}`, 'O‘zgartirish')) return;
+  return send('edit', Object.assign({ id: st.card.id, kind: st.kind }, data));
+}
+
+// ---------- 📅 Tashrif kuni
+function planHtml() {
+  const st = S.plan;
+  let h = clientHtml(st);
+  if (!st.card) return h;
+  const rooms = st.card.rooms.filter((r) => r.name.toUpperCase().startsWith('TP'));
+  const list = rooms.length ? rooms : st.card.rooms;
+  if (!list.length) return h + '<div class="card"><div class="note bad" style="margin-top:0">Bu tochka hech qaysi zonaga biriktirilmagan. Rahbarga murojaat qiling.</div></div>';
+  if (list.length > 1) h += `<div class="card"><div class="lab">Qaysi TP uchun?</div>${chips('room', list, st.room)}</div>`;
+  h += `<div class="card"><div class="lab">Tashrif kunlari${list.length === 1 ? ' · ' + esc(list[0].name) : ''}</div>${chips('day', REF.days, st.days, 'days')}
+    <div class="hint">Tanlangan kunlar har hafta uchun yoziladi.</div></div>`;
+  return h;
+}
+async function planAct(act, id) {
+  const st = S.plan;
+  if (await clientAct(st, act, id)) { if (act === 'cpick' && st.card) { const tp = st.card.rooms.filter((r) => r.name.toUpperCase().startsWith('TP')); st.room = (tp.length === 1 ? tp[0] : st.card.rooms.length === 1 ? st.card.rooms[0] : {}).id || ''; render(); } return; }
+  if (act === 'room') { st.room = id; return render(); }
+  if (act === 'day') { const n = Number(id); st.days = st.days.includes(n) ? st.days.filter((x) => x !== n) : st.days.concat(n).sort(); return render(); }
+}
+async function planSubmit() {
+  const st = S.plan;
+  if (!st.card) return toast('Avval tochkani toping.');
+  if (!st.room) return toast('Qaysi TP uchun ekanini tanlang.');
+  if (!st.days.length) return toast('Tashrif kunini tanlang.');
+  const days = REF.days.filter((d) => st.days.includes(d.id)).map((d) => d.name).join(', ');
+  if (!await ask('Tashrif kuni', `${st.card.name}\n${nameOf(st.card.rooms, st.room)}: ${days}`, 'Saqlash')) return;
+  return send('plan', { id: st.card.id, room: st.room, days: st.days });
+}
+
+// ---------- 🔑 Login va telefon
+function accHtml() {
+  const st = S.acc;
+  if (!st.rows) { if (!st.wait && !st.err) loadTps(); return st.err ? `<div class="card"><div class="note bad" style="margin-top:0">${esc(st.err)}</div><button class="btn wide" data-act="reload" style="margin-top:10px">Qayta urinish</button></div>` : '<div class="load"><span class="spin d"></span>TP ro‘yxati olinmoqda...</div>'; }
+  const u = st.rows.find((x) => x.id === st.user);
+  return `<div class="card"><div class="lab">Qaysi TP?</div>${selBtn('tp', u && (u.tp + (u.worker ? ' — ' + u.worker : '')), 'Tanlang')}
+    <div class="hint">O‘zingizning TP raqamingizni tanlang. Eski telefon bog‘lanishi o‘chiriladi va parol yangilanadi — yangi telefondan ham kira olasiz. Login va parol faqat sizga ko‘rsatiladi.</div></div>`;
+}
+async function loadTps() {
+  const st = S.acc; st.wait = true; st.err = '';
+  try { st.rows = (await call('tps', {})).rows; } catch (e) { st.err = e.message; }
+  st.wait = false; if (tab === 'acc') render();
+}
+async function accAct(act) {
+  const st = S.acc;
+  if (act === 'reload') { st.err = ''; return render(); }
+  if (act === 'tp') return pick('Qaysi TP?', st.rows.map((u) => ({ id: u.id, name: u.tp, sub: u.worker })), (v) => { st.user = v; render(); });
+}
+async function accSubmit() {
+  const st = S.acc, u = (st.rows || []).find((x) => x.id === st.user);
+  if (!u) return toast('TP ni tanlang.');
+  if (!await ask('Dostup ochish', `${u.tp}${u.worker ? ' — ' + u.worker : ''}\nEski telefon bog‘lanishi o‘chiriladi va parol yangilanadi.`, 'Dostup ochish')) return;
+  return send('access', { user_id: u.id });
+}
+
+// ---------- yuborish va natija
+async function send(name, data) {
+  busy = true; render();
+  try { result = await call(name, data); haptic(result.ok ? 'success' : 'error'); }
+  catch (e) { result = { ok: false, title: 'Bajarilmadi', lines: [e.message], retry: true }; haptic('error'); }
+  busy = false; render(); window.scrollTo(0, 0);
+}
+function resultHtml() {
+  const r = result, kind = !r.ok ? 'bad' : r.pending ? 'wait' : '';
+  return `<div class="card res ${kind}"><div class="ic">${!r.ok ? '⚠️' : r.pending ? '⏳' : '✅'}</div><h2>${esc(r.title)}</h2>${(r.lines || []).map((l) => `<p>${esc(l)}</p>`).join('')}
+    ${r.secret ? `<div class="secret"><div><span>TP</span><b>${esc(r.secret.tp)}</b></div><div><span>Login</span><code>${esc(r.secret.login)}</code><button class="btn ghost" style="height:36px" data-copy="${esc(r.secret.login)}">Nusxa</button></div><div><span>Parol</span><code>${esc(r.secret.password)}</code><button class="btn ghost" style="height:36px" data-copy="${esc(r.secret.password)}">Nusxa</button></div></div>` : ''}</div>`;
+}
+const SUBMIT = { new: ['Yuborish', newSubmit], edit: ['O‘zgartirish', editSubmit], plan: ['Saqlash', planSubmit], acc: ['Dostup ochish', accSubmit] };
+function render() {
+  el('ttl').textContent = TABS.find((t) => t[0] === tab)[1];
+  el('tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${esc(n)}</button>`).join('');
+  const go = el('go');
+  el('foot').style.display = '';
+  if (result) { el('pane').innerHTML = resultHtml(); go.disabled = false; go.textContent = result.retry ? 'Orqaga' : 'Yangi so‘rov'; return; }
+  const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
+  el('pane').innerHTML = { new: newHtml, edit: editHtml, plan: planHtml, acc: accHtml }[tab]();
+  if (keep) { const i = el('pane').querySelector(`[data-f="${keep}"]`); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } }
+  go.disabled = busy;
+  go.innerHTML = busy ? '<span class="spin"></span>Bajarilmoqda...' : SUBMIT[tab][0];
+  const ph = el('ph'); if (ph) ph.onchange = () => { if (ph.files[0]) readPhoto(ph.files[0]); };
+}
+el('tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (!b || busy) return; tab = b.dataset.tab; result = null; render(); window.scrollTo(0, 0); });
+el('pane').addEventListener('input', (e) => {
+  const f = e.target.dataset && e.target.dataset.f; if (!f) return;
+  const st = S[tab];
+  if (f === 'loc.text') st.loc.text = e.target.value;
+  else if (f === 'tin') { st.tin = e.target.value.replace(/\D/g, '').slice(0, 14); if (st.tin !== e.target.value) e.target.value = st.tin; if (st.chk && st.chk.tin !== st.tin && st.chk.typed !== st.tin) { st.chk = null; st.mode = ''; st.pid = ''; render(); } }
+  else st[f] = e.target.value;
+});
+el('pane').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.target.dataset) return;
+  const f = e.target.dataset.f;
+  if (f === 'tin') { e.target.blur(); checkInn(); } else if (f === 'q') { e.target.blur(); ({ edit: editAct, plan: planAct }[tab])('csearch'); } else if (f === 'loc.text') { e.target.blur(); doLocText(S[tab]); }
+});
+el('pane').addEventListener('click', (e) => {
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { const v = cp.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Nusxa olindi')).catch(() => toast(v)); return; }
+  const b = e.target.closest('[data-act]'); if (!b || busy) return;
+  ({ new: newAct, edit: editAct, plan: planAct, acc: accAct }[tab])(b.dataset.act, b.dataset.id);
+});
+el('go').addEventListener('click', () => {
+  if (busy) return;
+  if (result) { const keepForm = result.retry; result = null; if (!keepForm) { const f = fresh(); S[tab] = Object.assign(f[tab], tab === 'acc' ? { rows: S.acc.rows } : {}); } render(); window.scrollTo(0, 0); return; }
+  SUBMIT[tab][1]();
+});
+
+(async function start() {
+  if (TEST) { el('badge').textContent = '🧪 TEST'; el('badge').classList.add('test'); }
+  try {
+    await resolveBase();
+    REF = await post('ref', {});
+    el('who').textContent = REF.user + (TEST ? ' · sinov: Smartup ga hech narsa yozilmaydi' : '');
+    render();
+  } catch (e) {
+    el('pane').innerHTML = `<div class="card res bad"><div class="ic">⚠️</div><h2>Ochilmadi</h2><p>${esc(e.message)}</p></div>`;
+  }
+})();
+</script>
+</body>
+</html>
